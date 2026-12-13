@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+.env
+config/odoo.conf
+backups/
+*.dump
+*.sql
+*.sql.gz
