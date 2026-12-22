@@ -29,4 +29,3 @@ Hai bộ này không có thông tin liên hệ nên sẽ tự tạo khách giả
 - Chỉ đưa vào AI khách đã đồng ý.
 - Lọc trước khi chạy AI.
 - Hai bộ trên không có cột consent, khi demo sẽ gán giả.
-
