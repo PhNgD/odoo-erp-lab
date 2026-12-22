@@ -181,13 +181,16 @@ Nếu nhóm chưa có dữ liệu đủ hoặc chưa qua các gate G0–G4, cầ
 
 | Nội dung | Cần xác nhận |
 |---|---|
-| Phiên bản Odoo | Nhóm thống nhất sử dụng Odoo 19.0 làm phiên bản chính thức để triển khai và kiểm thử. Tất cả thành viên cần thực hiện trên cùng phiên bản này. |
+| Phiên bản Odoo | Đã chốt: Odoo 19.0-20261215. Tất cả thành viên triển khai và kiểm thử trên cùng phiên bản này. |
 | Edition và môi trường |Xác nhận phiên bản Odoo 19.0 Community, môi trường cài đặt và các thư viện phụ thuộc (dependencies) sử dụng trong quá trình triển khai. |
-| Quy tắc qualification | Các trường bắt buộc và điều kiện để chuyển lead thành opportunity. |
+| Quy tắc qualification | Áp dụng tiêu chí Lead trong KAN-6. |
 | Pipeline | Giai đoạn, điều kiện chuyển, lý do thắng/thua và quy trình mở lại. |
-| Hợp nhất | Ai được duyệt, cách chọn hồ sơ chính và xử lý chứng từ đang mở. |
-| Consent | Trường lưu sự đồng ý và phạm vi dữ liệu được phép đưa vào AI. |
+| Hợp nhất | Chỉ Manager được duyệt (KAN-6). Cần xác nhận cách chọn hồ sơ chính và xử lý chứng từ đang mở. |
+| Consent | Bắt buộc lưu trạng thái đồng ý; chưa đồng ý thì loại khỏi AI (KAN-6). Cần xác nhận phạm vi dữ liệu được dùng. |
 | AI | Ngưỡng, metric và các gate theo chuẩn AI phải được chốt trước khi train/test. |
+Yêu cầu khai thác lead
+•Lead / Tạo lead đã bật sẵn.
+•Thêm các ô: Trang web, Điện thoại, Thuộc tính 1, Gửi tin / Ghi chú / Hoạt động.
 
 ## 8. Kết luận
 
