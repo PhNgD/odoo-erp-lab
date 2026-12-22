@@ -74,7 +74,54 @@ Cài đặt và khảo sát ứng dụng CRM trên Odoo 19.0 theo cấu hình Do
 
 Dữ liệu trên chỉ phục vụ mục đích khảo sát và kiểm thử giao diện CRM.
 
-## 5. Hình ảnh minh họa
+## 5. Yêu cầu khai thác Lead
+
+### 5.1. Tổng quan chức năng Lead
+
+Lead (Khách hàng tiềm năng) là chức năng trong ứng dụng CRM của Odoo 19.0, được sử dụng để tiếp nhận, lưu trữ và quản lý thông tin của những khách hàng có khả năng phát sinh nhu cầu mua sản phẩm hoặc sử dụng dịch vụ của doanh nghiệp.
+
+Trong hệ thống khảo sát, chức năng **Lead / Tạo Lead đã được bật sẵn**. Người dùng có thể tạo Lead mới để lưu thông tin khách hàng, theo dõi quá trình liên hệ, ghi chú nội dung trao đổi và quản lý các hoạt động chăm sóc khách hàng.
+
+### 5.2. Các trường thông tin khi tạo Lead
+
+Khi tạo Lead mới, hệ thống cung cấp các trường thông tin phục vụ việc lưu trữ dữ liệu liên hệ và thông tin bổ sung của khách hàng.
+
+| STT | Tên trường | Tên tiếng Anh | Mô tả |
+|---|---|---|---|
+| 1 | Trang web | Website | Lưu địa chỉ website của khách hàng hoặc doanh nghiệp, hỗ trợ nhân viên tìm hiểu thêm thông tin về khách hàng. |
+| 2 | Điện thoại | Phone | Lưu số điện thoại liên hệ của khách hàng, phục vụ việc gọi điện và trao đổi trực tiếp. |
+| 3 | Thuộc tính 1 | Thuộc tính 1 | Trường thông tin bổ sung được hiển thị trên biểu mẫu Lead, phục vụ nhu cầu lưu trữ dữ liệu theo cấu hình hệ thống. |
+
+### 5.3. Các khu vực chức năng trên giao diện Lead
+
+Ngoài các trường nhập liệu, giao diện Lead còn có các khu vực hỗ trợ nhân viên trao đổi, ghi nhận thông tin và theo dõi quá trình xử lý khách hàng.
+
+| STT | Khu vực | Chức năng | Mục đích sử dụng |
+|---|---|---|---|
+| 1 | Gửi tin | Hỗ trợ trao đổi và gửi thông tin liên quan đến khách hàng. | Theo dõi nội dung trao đổi và hỗ trợ quá trình chăm sóc khách hàng. |
+| 2 | Ghi chú | Lưu lại nội dung trao đổi, nhu cầu và những thông tin quan trọng của khách hàng. | Giúp nhân viên nắm bắt tình hình và thông tin cần thiết khi xử lý Lead. |
+| 3 | Hoạt động | Theo dõi, lên lịch và quản lý các công việc cần thực hiện đối với Lead. | Hỗ trợ quản lý tiến độ chăm sóc và hạn chế bỏ sót công việc. |
+
+### 5.4. Quy trình khai thác Lead
+
+Quy trình khai thác Lead trên Odoo 19.0 được thực hiện theo các bước sau:
+
+1. **Truy cập Lead:** Mở ứng dụng CRM và truy cập chức năng Lead.
+2. **Tạo Lead mới:** Chọn chức năng Tạo Lead để mở biểu mẫu nhập thông tin khách hàng tiềm năng.
+3. **Nhập thông tin:** Điền các thông tin liên hệ như Trang web, Điện thoại và các trường bổ sung.
+4. **Ghi nhận nội dung:** Sử dụng khu vực Ghi chú để lưu lại nhu cầu và thông tin quan trọng của khách hàng.
+5. **Trao đổi với khách hàng:** Sử dụng khu vực Gửi tin để thực hiện trao đổi và theo dõi nội dung liên hệ.
+6. **Theo dõi hoạt động:** Sử dụng khu vực Hoạt động để lên lịch gọi điện, gửi email hoặc thực hiện các công việc tiếp theo.
+7. **Quản lý Lead:** Theo dõi và cập nhật thông tin khách hàng tiềm năng. Khi Lead đủ điều kiện, người dùng có thể chuyển đổi Lead thành cơ hội bán hàng để tiếp tục quản lý trên Pipeline.
+
+### 5.5. Nhận xét và đánh giá
+
+Qua quá trình khảo sát, chức năng Lead trong Odoo 19.0 hỗ trợ doanh nghiệp tiếp nhận và quản lý thông tin khách hàng tiềm năng trước khi chuyển đổi thành cơ hội bán hàng.
+
+Các trường Trang web và Điện thoại giúp lưu trữ thông tin liên hệ. Bên cạnh đó, các khu vực Gửi tin, Ghi chú và Hoạt động hỗ trợ nhân viên trao đổi, ghi nhận thông tin và theo dõi quá trình chăm sóc khách hàng.
+
+Việc tích hợp chức năng Lead với CRM giúp tập trung dữ liệu khách hàng trên cùng một hệ thống, hỗ trợ nhân viên bán hàng quản lý công việc và theo dõi quá trình phát triển từ khách hàng tiềm năng thành cơ hội kinh doanh.
+## 6. Hình ảnh minh họa
 
 Các ảnh chụp màn hình được lưu trong thư mục `docs/images/`:
 
@@ -83,6 +130,6 @@ Các ảnh chụp màn hình được lưu trong thư mục `docs/images/`:
 3. `03-hop-thoai-nut-mat.png` – Hộp thoại Đánh dấu là mất.
 4. `04-menu-cau-hinh.png` – Menu Cấu hình.
 
-## 6. Kết luận
+## 7. Kết luận
 
 Đã cài đặt và truy cập được Odoo 19.0, kích hoạt ứng dụng CRM và khảo sát các trường thông tin chính trên Pipeline, tab Thông tin bổ sung, chức năng Mất và menu Cấu hình. Các thông tin được ghi nhận nhằm phục vụ việc tìm hiểu cấu trúc và chức năng CRM trên Odoo 19.0.
