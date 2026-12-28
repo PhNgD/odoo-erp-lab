@@ -87,6 +87,82 @@ class TestFlow2Dedup(unittest.TestCase):
         with self.assertRaises(DedupError):
             resolve_alert(merged, DuplicateStatus.IGNORED, UserRoleScope.MANAGER)
 
+    def test_phone_plus_position_and_vn_prefix(self):
+        for raw in ("(+84) 0900 000 001", "(+84) 900 000 001", "840900000001"):
+            with self.subTest(raw=raw):
+                self.assertEqual(normalize_phone(raw), "0900000001")
+        for bad in ("090+0000001", "0900000001+", "++84900000001"):
+            with self.subTest(bad=bad):
+                self.assertIsNone(normalize_phone(bad))
+
+    def test_phone_fake_000_prefix_is_kept(self):
+        self.assertEqual(normalize_phone("000 000 0001"), "0000000001")
+
+    def test_fuzzy_adjacent_digit_swap(self):
+        source = lead(1, "Pham Van Mau", phone="0900000012")
+        other = lead(2, "Pham Van Mau", phone="0900000021")
+        alerts = FuzzyDuplicateMatcher().find_matches(source, [other]).alerts
+        self.assertEqual(alerts[0].match_rule, "fuzzy_name_contact")
+
+    def test_invalid_thresholds(self):
+        for bad in (0, 1.1, -0.5, True, "0.9", None, float("nan")):
+            for key in ("name_min", "contact_min"):
+                with self.subTest(key=key, bad=bad), self.assertRaises(DedupError):
+                    FuzzyDuplicateMatcher(**{key: bad})
+
+    def test_email_local_part_needs_same_domain(self):
+        matcher = FuzzyDuplicateMatcher()
+        source = lead(1, "Nguyen Van", email="nguyen.van@example.com")
+        other_domain = lead(2, "Nguyen Van", email="nguyen.van@example.org")
+        same_domain = lead(3, "Nguyen Van", email="nguyen.vam@example.com")
+        alerts = matcher.find_matches(source, [other_domain, same_domain]).alerts
+        self.assertEqual([a.matched_lead_id for a in alerts], [3])
+
+    def test_fuzzy_skips_exact_pairs(self):
+        source = lead(1, phone="0900000001")
+        other = lead(2, phone="0900000001")
+        result = FuzzyDuplicateMatcher().find_matches(source, [other])
+        self.assertEqual(result.alerts, ())
+
+    def test_alerts_sorted_by_score_then_id(self):
+        source = lead(1, "Tran Van Mau", phone="0900000001")
+        candidates = [
+            lead(4, "Tran Van Mau", phone="0900000002"),
+            lead(3, "Tran Van Mai", phone="0900000002"),
+            lead(2, "Tran Van Mau", phone="0900000002"),
+        ]
+        alerts = FuzzyDuplicateMatcher().find_matches(source, candidates).alerts
+        self.assertEqual([a.matched_lead_id for a in alerts], [2, 4, 3])
+
+    def test_alert_guards(self):
+        for args in ((0, 2, 1.0), (1, -2, 1.0), (True, 2, 1.0),
+                     (1, 2, -0.1), (1, 2, 1.1), (1, 2, True),
+                     (1, 2, float("nan"))):
+            with self.subTest(args=args), self.assertRaises(DedupError):
+                DuplicateAlert(*args, "exact_phone")
+
+    def test_lead_id_must_be_positive(self):
+        for bad in (0, -1):
+            with self.subTest(bad=bad), self.assertRaises(DedupError):
+                ExactDuplicateMatcher().find_matches(lead(bad), [])
+
+    def test_resolve_to_pending_is_rejected(self):
+        alert = DuplicateAlert(1, 2, 1.0, "exact_phone")
+        with self.assertRaises(DedupError):
+            resolve_alert(alert, DuplicateStatus.PENDING, UserRoleScope.MANAGER)
+
+    def test_salesperson_ignore_requires_note(self):
+        alert = DuplicateAlert(1, 2, 1.0, "exact_email")
+        ignored = DuplicateStatus.IGNORED
+        for empty in ("", "   ", None):
+            with self.subTest(note=empty), self.assertRaises(DedupError):
+                resolve_alert(alert, ignored, UserRoleScope.SALESPERSON, empty)
+        done = resolve_alert(
+            alert, ignored, UserRoleScope.SALESPERSON, "  Email dung chung "
+        )
+        self.assertIs(done.status, ignored)
+        self.assertEqual(done.resolution_note, "Email dung chung")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -15,12 +15,17 @@ def normalize_phone(value: str | None) -> str | None:
     raw = value.strip()
     if not raw or re.search(r"[^0-9+\s().\-]", raw):
         return None
-    has_plus = raw.startswith("+")
+    # '+' chỉ được đứng đầu, hoặc ngay sau dấu '(' đầu: "(+84) ..."
+    has_plus = re.match(r"\(?\s*\+", raw) is not None
+    if raw.count("+") > int(has_plus):
+        return None
     digits = re.sub(r"\D", "", raw)
-    if digits.startswith("00"):
+    # '00' là tiền tố gọi quốc tế; '000...' là số giả của KAN-10, giữ nguyên
+    if not has_plus and digits.startswith("00") and not digits.startswith("000"):
         digits, has_plus = digits[2:], True
-    # Mã quốc gia Việt Nam -> số 0 đầu
-    if digits.startswith("84") and (has_plus or len(digits) == 11):
+    # Mã quốc gia Việt Nam -> số 0 đầu ("840..." 12 số là viết thừa cả 84 và 0)
+    vn_no_plus = len(digits) == 11 or (len(digits) == 12 and digits.startswith("840"))
+    if digits.startswith("84") and (has_plus or vn_no_plus):
         digits, has_plus = "0" + digits[2:].lstrip("0"), False
     if not 9 <= len(digits) <= 15:
         return None

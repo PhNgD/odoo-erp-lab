@@ -34,8 +34,15 @@ class DuplicateAlert:
     similarity_score: float
     match_rule: str
     status: DuplicateStatus = DuplicateStatus.PENDING
+    resolution_note: str = ""
 
     def __post_init__(self) -> None:
+        for lead_id in (self.source_lead_id, self.matched_lead_id):
+            if type(lead_id) is not int or lead_id <= 0:
+                raise DedupError("lead_id phai la so nguyen duong.")
+        score = self.similarity_score
+        if type(score) not in (int, float) or not 0 <= score <= 1:
+            raise DedupError("similarity_score phai nam trong [0, 1].")
         if self.source_lead_id == self.matched_lead_id:
             raise DedupError("source_lead_id phai khac matched_lead_id.")
 
@@ -149,9 +156,12 @@ def _phone_similarity(a: str | None, b: str | None) -> float:
 class FuzzyDuplicateMatcher(BaseDuplicateMatcher):
     """Tên gần giống VÀ có thêm một bằng chứng liên hệ gần giống."""
 
-    # Ngưỡng tạm, chờ Leader xác nhận
+    # Ngưỡng baseline (Leader chốt tạm), tune lại khi có tập nhãn
     def __init__(self, name_min: float = 0.90, contact_min: float = 0.85) -> None:
-        if not (0 < name_min <= 1 and 0 < contact_min <= 1):
+        if any(
+            type(value) not in (int, float) or not 0 < value <= 1
+            for value in (name_min, contact_min)
+        ):
             raise DedupError("Nguong phai nam trong (0, 1].")
         self._name_min = name_min
         self._contact_min = contact_min
@@ -169,21 +179,31 @@ class FuzzyDuplicateMatcher(BaseDuplicateMatcher):
         contact = _phone_similarity(normalize_phone(a.phone), normalize_phone(b.phone))
         email_a, email_b = normalize_email(a.email), normalize_email(b.email)
         if email_a and email_b:
-            local = jaro_winkler(email_a.split("@")[0], email_b.split("@")[0])
-            contact = max(contact, local)
+            local_a, domain_a = email_a.split("@")
+            local_b, domain_b = email_b.split("@")
+            if domain_a == domain_b:  # khác domain thì không phải bằng chứng
+                contact = max(contact, jaro_winkler(local_a, local_b))
         if contact < self._contact_min:
             return None  # chỉ giống tên thì không đủ (KAN-11)
         return round(0.6 * name_score + 0.4 * contact, 4), "fuzzy_name_contact"
 
 
 def resolve_alert(
-    alert: DuplicateAlert, new_status: DuplicateStatus, role: UserRoleScope
+    alert: DuplicateAlert,
+    new_status: DuplicateStatus,
+    role: UserRoleScope,
+    note: str = "",
 ) -> DuplicateAlert:
-    """pending -> merged (chỉ Manager) hoặc ignored. Không tự gộp dữ liệu."""
+    """pending -> merged (chỉ Manager) hoặc ignored (bắt buộc lý do)."""
     if alert.status is not DuplicateStatus.PENDING:
         raise DedupError("Canh bao da duoc xu ly.")
-    if new_status is DuplicateStatus.PENDING:
+    if new_status not in (DuplicateStatus.MERGED, DuplicateStatus.IGNORED):
         raise DedupError("Trang thai moi phai la merged hoac ignored.")
     if new_status is DuplicateStatus.MERGED and role is not UserRoleScope.MANAGER:
         raise DedupError("Chi Manager duoc duyet gop.")
-    return replace(alert, status=new_status)
+    if not isinstance(role, UserRoleScope):
+        raise DedupError("Vai tro khong hop le.")
+    reason = note.strip() if isinstance(note, str) else ""
+    if new_status is DuplicateStatus.IGNORED and not reason:
+        raise DedupError("Bo qua canh bao phai ghi ly do.")
+    return replace(alert, status=new_status, resolution_note=reason)
