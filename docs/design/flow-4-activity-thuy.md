@@ -1,4 +1,3 @@
-
 # Flow 4 (P4) – Phân công nhân viên và Activity quá hạn
 
 ## 1. Mục đích
@@ -43,166 +42,171 @@ Mục tiêu của luồng này là giúp việc phân công rõ ràng hơn, hạ
 - Lịch sử cần thể hiện được Lead liên quan, kết quả phân công và thông tin người thực hiện.
 - Không ghi đè lịch sử cũ khi có lần phân công mới.
 
-## 3. Use Case
+## 3. Đặc tả Use Case (7 dòng)
 
-**Tên Use Case:** Phân công Lead và tạo hoạt động chăm sóc đầu tiên.
-
-**Tác nhân chính:** Quản lý kinh doanh.
-
-**Tác nhân phụ:** Nhân viên kinh doanh.
-
-**Tiền điều kiện:**
-- Người dùng đã đăng nhập.
-- Người dùng có quyền phân công Lead.
-- Lead tồn tại trong hệ thống.
-- Có danh sách nhân viên hoặc đội bán hàng để kiểm tra.
-
-**Luồng chính (7 bước):**
-
-1. Quản lý mở Lead cần phân công và chọn phương thức phân công.
-2. Hệ thống kiểm tra quyền của người dùng và thông tin Lead.
-3. Hệ thống lấy danh sách nhân viên đủ điều kiện nhận Lead.
-4. Hệ thống thực hiện phân công theo chiến lược đã chọn.
-5. Hệ thống cập nhật người phụ trách và ghi lịch sử vào D7.
-6. Hệ thống tạo hoạt động chăm sóc đầu tiên trong D6 – mail.activity.
-7. Hệ thống thông báo kết quả để quản lý và nhân viên theo dõi.
-
-**Luồng ngoại lệ:**
-- Không có nhân viên phù hợp: thông báo không thể phân công.
-- Lead không tồn tại: dừng thao tác và báo lỗi.
-- Người dùng không có quyền: từ chối yêu cầu.
-- Tạo Activity thất bại: ghi nhận lỗi, không báo toàn bộ quy trình đã hoàn thành.
-- Yêu cầu được gửi lại: kiểm tra chống tạo trùng.
-
-**Hậu điều kiện:**
-- Lead được cập nhật người phụ trách nếu phân công thành công.
-- Activity đầu tiên được tạo theo quy tắc đã xác nhận.
-- Lịch sử phân công được ghi nhận.
-- Các trường hợp lỗi được thông báo rõ ràng.
+| Mục | Nội dung |
+|---|---|
+| 1. Tên Use Case | Phân công Lead và tạo hoạt động chăm sóc đầu tiên |
+| 2. Tác nhân | Chính: Quản lý kinh doanh. Phụ: Nhân viên kinh doanh, Scheduler/Cron |
+| 3. Mô tả | Giao Lead cho nhân viên, tạo nhắc việc đầu tiên và cảnh báo quá hạn |
+| 4. Tiền điều kiện | Người dùng đã đăng nhập và có quyền phân công; Lead tồn tại; có đội bán hàng để kiểm tra |
+| 5. Luồng chính | Chọn Lead và chiến lược → kiểm tra quyền, Lead → lọc nhân viên trực → phân công → cập nhật `user_id` và ghi D7 → tạo Activity ở D6 → thông báo |
+| 6. Luồng ngoại lệ | Không có quyền; Lead không tồn tại; đội rỗng; không có nhân viên trực; tạo Activity lỗi; yêu cầu gửi lại (không tạo trùng) |
+| 7. Hậu điều kiện | Lead có người phụ trách; lịch sử được ghi; có đúng một Activity đầu tiên. Nếu lỗi phân công thì Lead giữ nguyên |
 
 ## 4. Flowchart – Quy trình hoạt động
 
-<img width="597" height="2080" alt="Luồng A drawio" src="https://github.com/user-attachments/assets/f80b838d-4665-49ab-bdb2-cfeaa394beaa" />
-<img width="342" height="2080" alt="Luồng B drawio" src="https://github.com/user-attachments/assets/76a6ec7a-5d7e-4889-8f96-658e3270202b" />
+### Luồng A: Phân công và tạo Activity
 
-<img width="702" height="2000" alt="flow-4-activity drawio (3)" src="https://github.com/user-attachments/assets/efb645d5-1fb0-4ebf-a55a-a058831970c5" />
+```mermaid
+flowchart TD
+    A([Bắt đầu]) --> B{"Có quyền và Lead hợp lệ?"}
+    B -->|Không| E1[Báo lỗi, từ chối]
+    B -->|Có| C{"Đội bán hàng rỗng?"}
+    C -->|Có| E2[Báo lỗi: đội rỗng]
+    C -->|Không| D{"Có nhân viên trực, active=True?"}
+    D -->|Không| E3[Báo lỗi: không có nhân viên trực]
+    D -->|Có| F["Phân công: RoundRobin hoặc PriorityBased"]
+    F --> G["Cập nhật user_id (D1), ghi lịch sử (D7)"]
+    G --> H{"Đã có Activity trùng?"}
+    H -->|Có| I[Bỏ qua tạo trùng]
+    H -->|Không| J["Tạo Activity đầu tiên (D6)"]
+    J --> K{"Tạo thành công?"}
+    K -->|Không| L[Ghi nhận lỗi, chờ đối soát]
+    K -->|Có| M[Thông báo kết quả]
+    I --> M
+    E1 --> Z([Kết thúc])
+    E2 --> Z
+    E3 --> Z
+    L --> Z
+    M --> Z
+```
 
+### Luồng B: Quét Activity quá hạn
 
-
+```mermaid
+flowchart TD
+    A([Bắt đầu: Cron]) --> B[Lấy Activity chưa hoàn thành]
+    B --> C{"date_deadline #lt; today?"}
+    C -->|Có| D[Cảnh báo quá hạn]
+    C -->|Không| E[Tiếp tục theo dõi]
+    D --> Z([Kết thúc])
+    E --> Z
+```
 
 ## 5. DFD – Sơ đồ luồng dữ liệu P4
 
 ### 5.1. Các thành phần
 
-- Tác nhân ngoài: Quản lý kinh doanh, Nhân viên kinh doanh, Scheduler / Cron (kích hoạt quét quá hạn) .
-- D1: Kho dữ liệu 'crm.lead'/'res.users' (Lead) – đọc thông tin Lead quyền và cập nhật người phụ trách ('owner_id') theo schema nhóm.
-- D6: Kho dữ liệu mail.activity – đọc và ghi hoạt động chăm sóc.
-- D7: Kho dữ liệu erp_assignment_log – ghi lịch sử phân công.
+- Tác nhân ngoài: Quản lý kinh doanh, Nhân viên kinh doanh, Scheduler/Cron.
+- D1: `crm.lead` / `res.users`, đọc Lead và quyền, cập nhật người phụ trách (`user_id`).
+- D6: `mail.activity`, đọc và ghi hoạt động chăm sóc.
+- D7: `erp_assignment_log`, ghi lịch sử phân công.
 
-### 5.2. Luồng dữ liệu
+### 5.2. Sơ đồ
 
-1. Quản lý gửi yêu cầu phân công Lead.
-2. P4 đọc thông tin Lead từ D1.
-3. P4 kiểm tra danh sách nhân viên và thực hiện chiến lược phân công.
-4. P4 cập nhật người phụ trách của Lead tại D1.
-5. P4 ghi lịch sử phân công vào D7.
-6. P4 tạo hoạt động chăm sóc đầu tiên vào D6.
-7. P4 đọc hoạt động tại D6 để kiểm tra deadline.
-8. P4 trả kết quả và cảnh báo quá hạn cho người dùng.
-
-### 5.3. Phạm vi truy cập dữ liệu
-
-| Kho dữ liệu | Thao tác của P4 |
-|---|---|
-| D1 – Lead | Đọc và cập nhật theo quyền |
-| D6 – mail.activity | Đọc và ghi |
-| D7 – erp_assignment_log | Ghi lịch sử |
 ```mermaid
 flowchart LR
-    Mgr["Quản lý kinh doanh"]
-    Emp["Nhân viên kinh doanh"]
-    Cron["Scheduler / Cron"]
-
-    P4(["P4: Phân công Lead & Quản lý Activity"])
-
+    Mgr[Quản lý kinh doanh]
+    Emp[Nhân viên kinh doanh]
+    Cron[Scheduler / Cron]
+    P4(["P4: Phân công Lead và quản lý Activity"])
     D1[("D1: crm.lead / res.users")]
     D6[("D6: mail.activity")]
     D7[("D7: erp_assignment_log")]
 
-    Mgr -->|"1. Yêu cầu phân công Lead"| P4
-    P4 -->|"2. Đọc Lead & quyền"| D1
-    D1 -->|"3. Thông tin Lead & quyền"| P4
-    P4 -->|"4. Cập nhật owner_id (không ghi đè lịch sử)"| D1
-    P4 -->|"5. Ghi lịch sử phân công"| D7
-    P4 -->|"6. Đọc kiểm tra trùng & tạo Activity đầu tiên"| D6
-    P4 -->|"7. Kết quả phân công & tạo Activity"| Mgr
-    P4 -->|"8. Thông báo Lead / Activity được giao"| Emp
-
-    Cron -->|"9. Kích hoạt quét quá hạn định kỳ"| P4
-    P4 -->|"10. Đọc Activity chưa hoàn thành"| D6
-    P4 -->|"11. Cảnh báo quá hạn / SLA tạm QT3"| Mgr
-    P4 -->|"12. Nhắc việc quá hạn"| Emp
+    Mgr -->|1. Yêu cầu phân công| P4
+    D1 -->|2. Lead, quyền, nhân viên| P4
+    P4 -->|3. Cập nhật user_id| D1
+    P4 -->|4. Ghi lịch sử phân công| D7
+    D6 -->|5. Activity hiện có| P4
+    P4 -->|6. Tạo Activity đầu tiên| D6
+    P4 -->|7. Kết quả phân công| Mgr
+    P4 -->|8. Thông báo được giao| Emp
+    Cron -->|9. Kích hoạt quét| P4
+    D6 -->|10. Activity chưa hoàn thành| P4
+    P4 -->|11. Cảnh báo quá hạn| Mgr
+    P4 -->|12. Nhắc việc quá hạn| Emp
 ```
-Lưu ý: Tên trường và khóa ngoại cụ thể phải đối chiếu từ data dictionary/schema của nhóm trước khi chốt ERD và code.
 
 ## 6. UML – Sơ đồ lớp
 
-<img width="930" height="1960" alt="sơ đồ lớp drawio (1)" src="https://github.com/user-attachments/assets/f3cc1841-af53-42ad-8a07-58417f0fb091" />
+```mermaid
+classDiagram
+    class BaseAssignmentStrategy {
+        <<abstract>>
+        -int _current_index
+        +assign(leads, employees) list
+        #_get_available_employees(employees) list
+        #_order_leads(leads)* list
+    }
+    class RoundRobinAssigner {
+        #_order_leads(leads) list
+    }
+    class PriorityBasedAssigner {
+        #_order_leads(leads) list
+    }
+    BaseAssignmentStrategy <|-- RoundRobinAssigner
+    BaseAssignmentStrategy <|-- PriorityBasedAssigner
+```
 
+Kiểm tra quá hạn dùng hàm `is_overdue(activity, today=None)`.
 
-## 7. ERD – Quan hệ dữ liệu
+## 7. ERD – Cột khóa ngoại phần P4
 
-P4 sử dụng ba kho dữ liệu đã được chỉ định trong tài liệu nhóm:
-
-- D1: Lead.
-- D6: mail.activity.
-- D7: erp_assignment_log.
-
-Quan hệ nghiệp vụ:
-
-- Một Lead có thể có nhiều Activity trong quá trình chăm sóc.
-- Một Lead có thể có nhiều bản ghi lịch sử phân công.
-- Mỗi Activity phải liên kết đúng hồ sơ nguồn và người thực hiện theo schema Odoo.
-- Mỗi bản ghi lịch sử phải liên kết được với Lead và các đối tượng liên quan theo schema thực tế.
-
-**Lưu ý về khóa ngoại:** Chỉ điền tên cột FK sau khi kiểm tra model và database thực tế. Không tự đặt tên cột trong sơ đồ.
+```mermaid
 erDiagram
+    CRM_LEAD ||--o{ MAIL_ACTIVITY : "res_model, res_id"
+    RES_USERS ||--o{ MAIL_ACTIVITY : "user_id"
+    CRM_LEAD ||--o{ ERP_ASSIGNMENT_LOG : "lead_id"
+    RES_USERS ||--o{ ERP_ASSIGNMENT_LOG : "assigned_user_id"
+    MAIL_ACTIVITY {
+        int id PK
+        string res_model
+        int res_id
+        int user_id FK
+        int activity_type_id FK
+        date date_deadline
+    }
     ERP_ASSIGNMENT_LOG {
         int id PK
         int lead_id FK
-        int employee_id FK
-        varchar strategy
-        datetime assigned_at
+        int assigned_user_id FK
+        int create_uid FK
+        string strategy_name
+        datetime create_date
     }
-    MAIL_ACTIVITY {
-        int id PK
-        int res_id FK
-        int user_id FK
-        varchar activity_type
-        date date_deadline
-        varchar state
-    }
-    MAIL_ACTIVITY ||--o{ ERP_ASSIGNMENT_LOG : traces_flow_4
+```
+
+`res_model` và `res_id` là liên kết đa hình của Odoo, không phải khóa ngoại cứng. Tên cột cần đối chiếu lại với schema của nhóm.
 
 ## 8. Kết quả mong đợi
 
-Sau khi hoàn thành P4, hệ thống cần hỗ trợ:
-- Phân công Lead theo phương thức được lựa chọn.
-- Không phân công khi không có nhân viên phù hợp.
-- Tạo hoạt động chăm sóc đầu tiên.
-- Theo dõi hoạt động chưa hoàn thành và quá hạn.
-- Ghi lại lịch sử phân công để quản lý kiểm tra.
-- Có thể kiểm thử riêng từng chiến lược và các trường hợp biên.
-## 9. SLA tạm (QT3) & Ánh xạ Unit Test
+- Phân công Lead theo chiến lược được chọn.
+- Không phân công khi đội rỗng hoặc không có nhân viên trực.
+- Tạo hoạt động chăm sóc đầu tiên, không trùng.
+- Cảnh báo hoạt động chưa hoàn thành và quá hạn.
+- Ghi lại lịch sử phân công.
 
-- **Mốc SLA tạm QT3:** Phản hồi đầu tiên `24h` / leo thang `3–7–14 ngày` **[Chờ hỏi GV]**.
+## 9. SLA tạm (QT3) và ánh xạ Unit Test
 
-| Unit test | Mục tiêu kiểm thử |
-| :--- | :--- |
-| `test_round_robin_all_inactive_returns_none` | Toàn bộ nhân viên `active=False` |
-| `test_priority_empty_and_all_inactive_returns_none` | Danh sách rỗng & toàn bộ inactive |
-| `test_priority_medium_matches_constants_and_rotates` | Khớp `PriorityTier.MEDIUM` & xoay vòng |
-| `test_stable_order_same_priority_and_service_dedup` | Giữ thứ tự cùng hạng & chống trùng Activity |
-| `test_is_overdue_boundaries_and_guards` | Biên `deadline < today`, `==`, `>`, `datetime`, guard `id` |
+**Mốc SLA tạm QT3:** phản hồi đầu tiên `24h`, leo thang `3–7–14 ngày` **[Chờ hỏi GV]**.
 
+Unit test chỉ kiểm tra logic phân công và quá hạn. Ghi D7, tạo Activity, chống trùng và phân quyền thuộc tầng Integration, chưa có trong `flow4_assignment.py`.
 
+| Unit test | Mục tiêu |
+|---|---|
+| `test_round_robin_multiple_leads` | Xoay vòng nhiều Lead |
+| `test_round_robin_continues_between_calls` | Giữ vòng xoay (Round Robin) |
+| `test_inactive_employee_is_skipped` | Bỏ qua người không trực |
+| `test_no_available_employee_raises` | Danh sách rỗng hoặc toàn inactive → `ValueError` |
+| `test_empty_leads_returns_empty` | Không có Lead |
+| `test_priority_high_medium_low_order` | Thứ tự high → medium → low |
+| `test_priority_same_tier_keeps_order` | Cùng hạng giữ thứ tự |
+| `test_priority_continues_between_calls` | Giữ vòng xoay (Priority) |
+| `test_priority_accepts_priority_tier` | Nhận `PriorityTier` từ Flow 3 |
+| `test_invalid_id_raises` | ID không hợp lệ |
+| `test_deadline_today_is_not_overdue` | Biên: hôm nay |
+| `test_deadline_yesterday_is_overdue` | Biên: hôm qua |
+| `test_completed_activity_is_not_overdue` | Đã hoàn thành |
+| `test_future_none_and_datetime` | Tương lai, None, datetime |
