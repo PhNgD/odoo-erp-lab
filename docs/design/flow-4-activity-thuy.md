@@ -147,32 +147,7 @@ Lưu ý: Tên trường và khóa ngoại cụ thể phải đối chiếu từ 
 
 ## 6. UML – Sơ đồ lớp
 
-```mermaid
-classDiagram
-    class BaseAssigner {
-        <<abstract>>
-        #_get_available_employees(employees)
-    }
-
-    class RoundRobinAssigner {
-        -int _current_index
-        +select_employee(lead, employees)
-    }
-
-    class PriorityBasedAssigner {
-        -int _current_index
-        +select_employee(lead, employees)
-    }
-
-    class AssignmentService {
-        +assign_lead(lead, employees)
-        +create_initial_activity(...)
-    }
-
-    BaseAssigner <|-- RoundRobinAssigner
-    BaseAssigner <|-- PriorityBasedAssigner
-    AssignmentService --> BaseAssigner
-```
+<img width="930" height="1960" alt="Sơ đồ lớp drawio" src="https://github.com/user-attachments/assets/67192462-2954-4c83-b0fe-54afb06266f7" />
 
 ## 7. ERD – Quan hệ dữ liệu
 
