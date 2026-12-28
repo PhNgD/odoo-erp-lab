@@ -141,7 +141,7 @@ flowchart LR
     UC2 -.->|"<<include>>"| UC8
     UC4 -.->|"<<include>>"| UC8
     UC5 -.->|"<<include>>"| UC8
-    UC6 -.->|"<<extend>>"| UC5
+    UC6 -.->|"<<include>>"| UC5
 ```
 
 ### 6.2. Đặc tả Use Case: Đóng Opportunity Lost
