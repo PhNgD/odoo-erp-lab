@@ -147,7 +147,8 @@ Lưu ý: Tên trường và khóa ngoại cụ thể phải đối chiếu từ 
 
 ## 6. UML – Sơ đồ lớp
 
-<img width="930" height="1960" alt="Sơ đồ lớp drawio" src="https://github.com/user-attachments/assets/67192462-2954-4c83-b0fe-54afb06266f7" />
+<img width="930" height="1960" alt="sơ đồ lớp drawio (1)" src="https://github.com/user-attachments/assets/f3cc1841-af53-42ad-8a07-58417f0fb091" />
+
 
 ## 7. ERD – Quan hệ dữ liệu
 
