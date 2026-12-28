@@ -1,4 +1,3 @@
-
 # Ma trận kiểm thử – CRM Flow 4 và kiểm thử chéo
 
 ## 1. Mục đích
@@ -18,43 +17,44 @@ Không đánh dấu Pass khi chưa chạy thực tế.
 
 ## 3. Danh sách ca kiểm thử Flow 4
 
-| Mã ca | Flow | Tiền điều kiện | Input | Kết quả kỳ vọng | Thực tế | Pass/Fail | Bằng chứng |
-|---|---|---|---|---|---|---|---|
-| P4-01 | Flow 4 | Có nhiều nhân viên hợp lệ | Nhiều Lead và danh sách nhân viên | Phân công xoay vòng đúng thứ tự | Chưa chạy | Not Run | Chưa có |
-| P4-02 | Flow 4 | Danh sách nhân viên rỗng | employees = [] | Không phân công, thông báo lỗi phù hợp | Chưa chạy | Not Run | Chưa có |
-| P4-03 | Flow 4 | Có nhân viên hợp lệ | Lead có mức ưu tiên High | Áp dụng chiến lược ưu tiên theo quy tắc đã chốt | Chưa chạy | Not Run | Chưa có |
-| P4-04 | Flow 4 | Có Activity chưa hoàn thành | Deadline bằng ngày hiện tại | Không bị tính là quá hạn | Chưa chạy | Not Run | Chưa có |
-| P4-05 | Flow 4 | Có Activity chưa hoàn thành | Deadline trước ngày hiện tại 1 ngày | Được nhận diện là quá hạn | Chưa chạy | Not Run | Chưa có |
-| P4-06 | Flow 4 | Activity đã hoàn thành | Deadline trước ngày hiện tại | Không cảnh báo quá hạn | Chưa chạy | Not Run | Chưa có |
-| P4-07 | Flow 4 | Có Lead và nhân viên hợp lệ | Gửi lại cùng yêu cầu phân công | Không tạo Activity trùng ngoài ý muốn | Chưa chạy | Not Run | Chưa có |
-| P4-08 | Flow 4 | Người dùng không có quyền | Yêu cầu phân công Lead | Hệ thống từ chối thao tác | Chưa chạy | Not Run | Chưa có |
+| Mã ca | Flow | Tiền điều kiện | Input | Kết quả kỳ vọng | Thực tế | Pass/Fail | Bằng chứng | Tầng test |
+|---|---|---|---|---|---|---|---|---|
+| P4-01 | Flow 4 | Có nhiều nhân viên hợp lệ | Nhiều Lead và danh sách nhân viên | Phân công xoay vòng đúng thứ tự | Chưa chạy | Not Run | Chưa có | Unit |
+| P4-02 | Flow 4 | Danh sách nhân viên rỗng | employees = [] | Không phân công, thông báo lỗi phù hợp | Chưa chạy | Not Run | Chưa có | Unit |
+| P4-03 | Flow 4 | Có nhân viên hợp lệ | Lead có mức ưu tiên High | Áp dụng chiến lược ưu tiên theo quy tắc đã chốt | Chưa chạy | Not Run | Chưa có | Unit |
+| P4-04 | Flow 4 | Có Activity chưa hoàn thành | Deadline bằng ngày hiện tại | Không bị tính là quá hạn | Chưa chạy | Not Run | Chưa có | Unit |
+| P4-05 | Flow 4 | Có Activity chưa hoàn thành | Deadline trước ngày hiện tại 1 ngày | Được nhận diện là quá hạn | Chưa chạy | Not Run | Chưa có | Unit |
+| P4-06 | Flow 4 | Activity đã hoàn thành | Deadline trước ngày hiện tại | Không cảnh báo quá hạn | Chưa chạy | Not Run | Chưa có | Unit |
+| P4-07 | Flow 4 | Có Lead và nhân viên hợp lệ | Gửi lại cùng yêu cầu phân công | Không tạo Activity trùng ngoài ý muốn | Chưa chạy | Not Run | Chưa có | Integration |
+| P4-08 | Flow 4 | Người dùng không có quyền | Yêu cầu phân công Lead | Hệ thống từ chối thao tác | Chưa chạy | Not Run | Chưa có | Integration, UAT |
 
 ## 4. Ma trận ánh xạ test case KAN-11 sang 5 Flow
 
-| Mã KAN-11 | Flow liên quan | Nội dung |
+| Mã KAN-11 | Flow | Nội dung / ghi chú |
 |---|---|---|
-| CRM-01 đến CRM-05 | Flow 1 | Tiếp nhận và phân công Lead |
-| CRM-06 đến CRM-08 | Flow 2 | Đánh giá Lead và tạo cơ hội |
-| CRM-09 đến CRM-11 | Flow 3 | Quản lý pipeline |
-| CRM-12 đến CRM-15 | Flow 4 | Hoạt động chăm sóc |
-| CRM-16 đến CRM-19 | Flow 5 | Bàn giao báo giá và hồ sơ trùng |
-| CRM-20 đến CRM-24 | AI Flow 1 | Chấm xác suất chuyển đổi |
-| CRM-25 đến CRM-30 | AI Flow 2 | Phát hiện hồ sơ trùng |
-| CRM-31 đến CRM-32 | Kiểm thử quyền | Kiểm tra URL trực tiếp và thu hồi quyền |
+| CRM-01 đến CRM-04 | Flow 1 | Tạo Lead, thiếu dữ liệu, gửi lại yêu cầu, email dùng chung |
+| CRM-05 | Flow 4 | Phân công sai quyền |
+| CRM-06 đến CRM-11 | Flow 1 | Chuyển đổi Lead, pipeline, đóng cơ hội |
+| CRM-12 đến CRM-15 | Flow 4 | Tạo hoạt động, quá hạn, lịch lặp, ghi chú riêng |
+| CRM-16, CRM-17 | Chờ chốt | Bàn giao báo giá, chờ chốt app Sales |
+| CRM-18, CRM-19 | Flow 2 | Hợp nhất hồ sơ, trùng tên khác người |
+| CRM-20 đến CRM-24 | Flow 3 | CRM-AI-01: chấm điểm Lead |
+| CRM-25 đến CRM-30 | Flow 2 | CRM-AI-02: phát hiện trùng |
+| CRM-31, CRM-32 | Flow 5 (đề xuất) | Quyền qua URL trực tiếp, thu hồi quyền |
+
+Bản KAN-11 đang dùng kết thúc ở CRM-32. CRM-33 đến CRM-39 (gồm CRM-36 SLA) chờ bản cập nhật.
 
 ## 5. Phân công kiểm thử chéo
 
-Nhóm có 5 thành viên, áp dụng kiểm thử chéo theo vòng tròn:
+Kiểm thử theo vòng tròn 1→2→3→4→5→1.
 
-| Người thực hiện | Kiểm thử phần của |
-|---|---|
-| Thành viên 1 | Thành viên 2 |
-| Thành viên 2 | Thành viên 3 |
-| Thành viên 3 | Thành viên 4 |
-| Thành viên 4 | Thành viên 5 |
-| Thành viên 5 | Thành viên 1 |
-
-Tên thành viên và mã Flow cần được thay bằng phân công thực tế của nhóm.
+| Người thực hiện | Flow phụ trách | Kiểm thử phần của |
+|---|---|---|
+| Yến | Flow 1 (KAN-13) | Nhu Ngoc – Flow 2 |
+| Nhu Ngoc | Flow 2 (KAN-14) | phngduy – Flow 3 |
+| phngduy | Flow 3 (KAN-12) | Tien Thuy Dinh – Flow 4 |
+| Tien Thuy Dinh | Flow 4 (KAN-15) | Hồng Ân Nguyễn – Flow 5 |
+| Hồng Ân Nguyễn | Flow 5 (KAN-16) | Yến – Flow 1 |
 
 ## 6. Ghi nhận kết quả
 
@@ -69,4 +69,3 @@ Sau khi chạy mỗi test case, người kiểm thử cần cập nhật:
 Ma trận này được sử dụng để theo dõi tiến độ kiểm thử, tránh bỏ sót các trường hợp biên và giúp các thành viên kiểm tra chéo chức năng của nhau.
 
 Các ca kiểm thử chỉ được xác nhận hoàn thành sau khi đã thực hiện trên môi trường phù hợp và có bằng chứng.
-
