@@ -172,7 +172,7 @@ class BaseReportGenerator(ABC):
                 if (
                     f.requested_user_id is None
                     and f.team_id is None
-                    and not f.scope_all_team
+                    and (f.user_id is None or rec_user_id != f.user_id)
                     and rec_user_id != f.user_id
                 ):
                     continue

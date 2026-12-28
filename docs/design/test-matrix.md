@@ -40,8 +40,14 @@ Không đánh dấu Pass khi chưa chạy thực tế.
 | CRM-18, CRM-19 | Flow 2 | Hợp nhất hồ sơ, trùng tên khác người |
 | CRM-20 đến CRM-24 | Flow 3 | CRM-AI-01: chấm điểm Lead |
 | CRM-25 đến CRM-30 | Flow 2 | CRM-AI-02: phát hiện trùng |
-| CRM-31, CRM-32 | Flow 5 (đề xuất) | Quyền qua URL trực tiếp, thu hồi quyền |
-
+| CRM-31, CRM-32 | Flow 2 / 4 / 5 | Quyền qua URL trực tiếp, thu hồi quyền |
+| CRM-33 | Flow 1 & Flow 2 | QT1: chuẩn hóa email/SĐT, nhu cầu ≥ 1 dòng |
+| CRM-34 | Flow 1 | QT2: chặn nhảy cóc giai đoạn Pipeline |
+| CRM-35 | Flow 1 | QT2: cấm xóa cứng (`unlink`), chỉ Lưu trữ (`active = False`) |
+| CRM-36 | Flow 4 | QT3: SLA phản hồi 24h / leo thang 3–7–14 ngày **[Chờ hỏi GV]** |
+| CRM-37 | Flow 2 | QT5: chặn chuyển đổi/liên hệ khi chưa đồng ý |
+| CRM-38 | Flow 2 & Flow 3 | QT5: rút lại đồng ý, loại khỏi tập huấn luyện `CRM-AI-01` |
+| CRM-39 | Flow 2 | QT4: User chỉ gắn cờ nghi trùng, Manager duyệt gộp & Archive bản phụ |
 Bản KAN-11 đang dùng kết thúc ở CRM-32. CRM-33 đến CRM-39 (gồm CRM-36 SLA) chờ bản cập nhật.
 
 ## 5. Phân công kiểm thử chéo
