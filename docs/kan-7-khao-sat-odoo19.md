@@ -61,7 +61,7 @@ Cài đặt và khảo sát ứng dụng CRM trên Odoo 19.0 theo cấu hình Do
 | 3 | Loại hoạt động | Quản lý các loại hoạt động. |
 | 4 | Kế hoạch hoạt động | Thiết lập kế hoạch hoạt động bán hàng. |
 | 5 | Thẻ | Quản lý thẻ phân loại. |
-| 6 | Lý do mất | Quản lý các lý do cơ hội bán hàng thất bại. |## 3. Khảo sát các trường thông tin trong CRM
+| 6 | Lý do mất | Quản lý các lý do cơ hội bán hàng thất bại. |
 
 ## 4. Dữ liệu thử nghiệm
 
