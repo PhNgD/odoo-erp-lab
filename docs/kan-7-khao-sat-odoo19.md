@@ -123,7 +123,7 @@ Các trường Trang web và Điện thoại giúp lưu trữ thông tin liên h
 Việc tích hợp chức năng Lead với CRM giúp tập trung dữ liệu khách hàng trên cùng một hệ thống, hỗ trợ nhân viên bán hàng quản lý công việc và theo dõi quá trình phát triển từ khách hàng tiềm năng thành cơ hội kinh doanh.
 ## 6. Hình ảnh minh họa
 
-Các ảnh chụp màn hình được lưu trong thư mục `docs/images/`:
+Các ảnh chụp màn hình được lưu trong thư mục `docs/image/`:
 
 1. `01-pipeline.png` – Giao diện Pipeline.
 2. `02-thong-tin-bo-sung.png` – Tab Thông tin bổ sung.
