@@ -81,6 +81,32 @@ Mục tiêu của luồng này là giúp việc phân công rõ ràng hơn, hạ
 - Các trường hợp lỗi được thông báo rõ ràng.
 
 ## 4. Flowchart – Quy trình hoạt động
+```mermaid
+flowchart TD
+    subgraph FlowA[Luồng A: Phân công & tạo Activity]
+        A1([Bắt đầu]) --> A2[Kiểm tra quyền & Lead hợp lệ]
+        A2 --> A3[Lọc nhân viên active=True]
+        A3 --> A4{Có nhân viên?}
+        A4 -- Không --> A5[Báo lỗi / Fallback]
+        A4 -- Có --> A6[Chọn theo RoundRobin / PriorityTier]
+        A6 --> A7[Ghi D7 erp_assignment_log]
+        A7 --> A8{Đã tồn tại Activity trùng?}
+        A8 -- Có --> A9[Bỏ qua tạo trùng]
+        A8 -- Không --> A10[Tạo Activity đầu tiên tại D6]
+        A9 --> A11([Kết thúc])
+        A10 --> A11
+        A5 --> A11
+    end
+
+    subgraph FlowB[Luồng B: Quét Activity quá hạn]
+        B1([Bắt đầu]) --> B2[Lấy Activity chưa done]
+        B2 --> B3{deadline < today?}
+        B3 -- Có --> B4[Cảnh báo quá hạn / SLA]
+        B3 -- Không --> B5[Giữ trạng thái theo dõi]
+        B4 --> B6([Kết thúc])
+        B5 --> B6
+    end
+```
 <img width="702" height="2000" alt="flow-4-activity drawio (3)" src="https://github.com/user-attachments/assets/efb645d5-1fb0-4ebf-a55a-a058831970c5" />
 
 
@@ -90,8 +116,8 @@ Mục tiêu của luồng này là giúp việc phân công rõ ràng hơn, hạ
 
 ### 5.1. Các thành phần
 
-- Tác nhân ngoài: Quản lý kinh doanh, Nhân viên kinh doanh.
-- D1: Kho dữ liệu Lead – đọc thông tin Lead và cập nhật người phụ trách theo schema nhóm.
+- Tác nhân ngoài: Quản lý kinh doanh, Nhân viên kinh doanh, Scheduler / Cron (kích hoạt quét quá hạn) .
+- D1: Kho dữ liệu 'crm.lead'/'res.users' (Lead) – đọc thông tin Lead quyền và cập nhật người phụ trách ('owner_id') theo schema nhóm.
 - D6: Kho dữ liệu mail.activity – đọc và ghi hoạt động chăm sóc.
 - D7: Kho dữ liệu erp_assignment_log – ghi lịch sử phân công.
 
@@ -113,41 +139,61 @@ Mục tiêu của luồng này là giúp việc phân công rõ ràng hơn, hạ
 | D1 – Lead | Đọc và cập nhật theo quyền |
 | D6 – mail.activity | Đọc và ghi |
 | D7 – erp_assignment_log | Ghi lịch sử |
+```mermaid
+flowchart LR
+    Mgr["Quản lý kinh doanh"]
+    Emp["Nhân viên kinh doanh"]
+    Cron["Scheduler / Cron"]
 
+    P4(["P4: Phân công Lead & Quản lý Activity"])
+
+    D1[("D1: crm.lead / res.users")]
+    D6[("D6: mail.activity")]
+    D7[("D7: erp_assignment_log")]
+
+    Mgr -->|"1. Yêu cầu phân công Lead"| P4
+    P4 -->|"2. Đọc Lead & quyền"| D1
+    D1 -->|"3. Thông tin Lead & quyền"| P4
+    P4 -->|"4. Cập nhật owner_id (không ghi đè lịch sử)"| D1
+    P4 -->|"5. Ghi lịch sử phân công"| D7
+    P4 -->|"6. Đọc kiểm tra trùng & tạo Activity đầu tiên"| D6
+    P4 -->|"7. Kết quả phân công & tạo Activity"| Mgr
+    P4 -->|"8. Thông báo Lead / Activity được giao"| Emp
+
+    Cron -->|"9. Kích hoạt quét quá hạn định kỳ"| P4
+    P4 -->|"10. Đọc Activity chưa hoàn thành"| D6
+    P4 -->|"11. Cảnh báo quá hạn / SLA tạm QT3"| Mgr
+    P4 -->|"12. Nhắc việc quá hạn"| Emp
+```
 Lưu ý: Tên trường và khóa ngoại cụ thể phải đối chiếu từ data dictionary/schema của nhóm trước khi chốt ERD và code.
 
 ## 6. UML – Sơ đồ lớp
 
 ```mermaid
 classDiagram
-    class BaseAssignmentStrategy {
+    class BaseAssigner {
         <<abstract>>
-        +assign(leads, employees)
+        #_get_available_employees(employees)
     }
 
     class RoundRobinAssigner {
-        -current_index
-        +assign(leads, employees)
+        -int _current_index
+        +select_employee(lead, employees)
     }
 
     class PriorityBasedAssigner {
-        +assign(leads, employees)
-    }
-
-    class ActivityDeadlineChecker {
-        +is_overdue(activity, today)
+        -int _current_index
+        +select_employee(lead, employees)
     }
 
     class AssignmentService {
-        +assign_lead()
-        +create_first_activity()
-        +write_assignment_log()
+        +assign_lead(lead, employees)
+        +create_initial_activity(...)
     }
 
-    BaseAssignmentStrategy <|-- RoundRobinAssigner
-    BaseAssignmentStrategy <|-- PriorityBasedAssigner
-    AssignmentService --> BaseAssignmentStrategy
-    AssignmentService --> ActivityDeadlineChecker
+    BaseAssigner <|-- RoundRobinAssigner
+    BaseAssigner <|-- PriorityBasedAssigner
+    AssignmentService --> BaseAssigner
 ```
 
 ## 7. ERD – Quan hệ dữ liệu
@@ -166,6 +212,23 @@ Quan hệ nghiệp vụ:
 - Mỗi bản ghi lịch sử phải liên kết được với Lead và các đối tượng liên quan theo schema thực tế.
 
 **Lưu ý về khóa ngoại:** Chỉ điền tên cột FK sau khi kiểm tra model và database thực tế. Không tự đặt tên cột trong sơ đồ.
+erDiagram
+    ERP_ASSIGNMENT_LOG {
+        int id PK
+        int lead_id FK
+        int employee_id FK
+        varchar strategy
+        datetime assigned_at
+    }
+    MAIL_ACTIVITY {
+        int id PK
+        int res_id FK
+        int user_id FK
+        varchar activity_type
+        date date_deadline
+        varchar state
+    }
+    MAIL_ACTIVITY ||--o{ ERP_ASSIGNMENT_LOG : traces_flow_4
 
 ## 8. Kết quả mong đợi
 
@@ -176,4 +239,16 @@ Sau khi hoàn thành P4, hệ thống cần hỗ trợ:
 - Theo dõi hoạt động chưa hoàn thành và quá hạn.
 - Ghi lại lịch sử phân công để quản lý kiểm tra.
 - Có thể kiểm thử riêng từng chiến lược và các trường hợp biên.
+## 9. SLA tạm (QT3) & Ánh xạ Unit Test
+
+- **Mốc SLA tạm QT3:** Phản hồi đầu tiên `24h` / leo thang `3–7–14 ngày` **[Chờ hỏi GV]**.
+
+| Unit test | Mục tiêu kiểm thử |
+| :--- | :--- |
+| `test_round_robin_all_inactive_returns_none` | Toàn bộ nhân viên `active=False` |
+| `test_priority_empty_and_all_inactive_returns_none` | Danh sách rỗng & toàn bộ inactive |
+| `test_priority_medium_matches_constants_and_rotates` | Khớp `PriorityTier.MEDIUM` & xoay vòng |
+| `test_stable_order_same_priority_and_service_dedup` | Giữ thứ tự cùng hạng & chống trùng Activity |
+| `test_is_overdue_boundaries_and_guards` | Biên `deadline < today`, `==`, `>`, `datetime`, guard `id` |
+
 
