@@ -12,8 +12,7 @@
 | Flow 2 | `P2` | `KAN-14` | `Nhu Ngoc` | Kiểm soát Consent (`QT5`) & Phát hiện trùng lặp (`CRM-AI-02`) |
 | Flow 3 | `P3` | `KAN-12` | `phngduy` | Chấm điểm tiềm năng Lead (`CRM-AI-01`) & Kiến trúc tổng |
 | Flow 4 | `P4` | `KAN-15` | `Tien Thuy Dinh` | Phân công phụ trách & Lịch hoạt động chăm sóc (`mail.activity`) |
-| Flow 5 | `P5` | *(tạo bù Flow 5)* | Thành viên thứ 5 | Báo cáo KPI chuyển đổi, đối chiếu AI & phân quyền xem |
-
+| Flow 5 | `P5` | 'KAN-16'| `Hồng Ân Nguyễn` | Báo cáo KPI chuyển đổi, đối chiếu AI & phân quyền xem |
 ## 2. Yêu cầu phi chức năng (NFR)
 
 - **Usability:** Giao diện Odoo CRM quen thuộc, thông báo lỗi rõ ràng, nhất quán.

@@ -1,4 +1,4 @@
-# Flow 3 (`P3`) — Chấm điểm tiềm năng Lead (`CRM-AI-01`)
+ Chấm điểm tiềm năng Lead (`CRM-AI-01`)
 
 - **Phụ trách:** `phngduy` (`KAN-12`)
 - **File code:** `services/constants.py`, `services/flow3_scoring.py`
@@ -79,4 +79,3 @@ flowchart LR
 | Đóng gói (OOP) | `test_weights_encapsulation_returns_copy` | Sửa dict ngoài không đổi `_weights` |
 | Đa hình (OOP) | `test_ml_scorer_polymorphism_and_guards` | `model=None`/xác suất `1.2` lỗi; `0.75` → `75.0 HIGH` |
 | Hàng loạt | `test_score_batch_handles_empty_and_multiple` | `[] → []`, danh sách 2 lead trả `[0.0, 100.0]` |
-| Tương thích DB | `test_to_log_dict_serializes_for_db` | `reasons_json` parse được, `priority_tier="high"` |p
