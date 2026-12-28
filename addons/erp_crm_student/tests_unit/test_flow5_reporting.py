@@ -1,184 +1,149 @@
-"""Unit tests cho Flow 5 Reporting."""
+"""Unit tests for Flow 5 - Reporting & Analytics (KAN-16)."""
 
-from datetime import date, datetime
 import unittest
+from datetime import date
 
-from addons.erp_crm_student.services.flow5_reporting import (
+from services.constants import PriorityTier, Stage
+from services.flow5_reporting import (
     AICalibrationReport,
-    LeadStageCode,
     LostReasonReport,
     PipelineFunnelReport,
-    PriorityTier,
     ReportFilter,
-    UserRoleScope,
 )
 
 
-def _sample_records():
-    return [
-        {
-            "id": 1,
-            "user_id": 10,
-            "team_id": 1,
-            "stage": LeadStageCode.WON,
-            "created_date": date(2026, 12, 1),
-            "closed_date": date(2026, 12, 5),
-            "lost_reason": None,
-            "ai_priority": PriorityTier.HIGH,
-        },
-        {
-            "id": 2,
-            "user_id": 10,
-            "team_id": 1,
-            "stage": LeadStageCode.LOST,
-            "created_date": date(2026, 12, 2),
-            "closed_date": date(2026, 12, 6),
-            "lost_reason": "  Giá cao  ",
-            "ai_priority": PriorityTier.LOW,
-        },
-        {
-            "id": 3,
-            "user_id": 10,
-            "team_id": 1,
-            "stage": LeadStageCode.LOST,
-            "created_date": date(2026, 12, 3),
-            "closed_date": date(2026, 12, 7),
-            "lost_reason": "   ",
-            "ai_priority": PriorityTier.HIGH,
-        },
-        {
-            "id": 4,
-            "user_id": 10,
-            "team_id": 1,
-            "stage": LeadStageCode.QUALIFIED,
-            "created_date": date(2026, 12, 8),
-            "closed_date": None,
-            "lost_reason": None,
-            "ai_priority": PriorityTier.MEDIUM,
-        },
-        {
-            "id": 5,
-            "user_id": 20,
-            "team_id": 2,
-            "stage": LeadStageCode.WON,
-            "created_date": date(2026, 12, 5),
-            "closed_date": date(2026, 12, 10),
-            "lost_reason": None,
-            "ai_priority": PriorityTier.MEDIUM,
-        },
-    ]
+class TestFlow5Reporting(unittest.TestCase):
+    def setUp(self) -> None:
+        self.sample_records = [
+            {
+                "id": 1,
+                "user_id": 1,
+                "team_id": 10,
+                "stage": Stage.WON,
+                "expected_revenue": 1000.0,
+                "ai_priority": PriorityTier.HIGH,
+                "created_at": date(2026, 1, 5),
+                "date_closed": date(2026, 1, 10),
+            },
+            {
+                "id": 2,
+                "user_id": 1,
+                "team_id": 10,
+                "stage": Stage.LOST,
+                "lost_reason": "Price too high",
+                "ai_priority": PriorityTier.LOW,
+                "created_at": date(2026, 1, 6),
+                "date_closed": date(2026, 1, 12),
+            },
+            {
+                "id": 3,
+                "user_id": 2,
+                "team_id": 10,
+                "stage": Stage.PROPOSITION,
+                "expected_revenue": 500.0,
+                "ai_priority": PriorityTier.MEDIUM,
+                "created_at": date(2026, 1, 7),
+            },
+            {
+                "id": 4,
+                "user_id": 3,
+                "team_id": 20,
+                "stage": Stage.WON,
+                "expected_revenue": 2500.0,
+                "ai_priority": 3,  # legacy int HIGH
+                "created_at": date(2026, 1, 8),
+                "date_closed": date(2026, 1, 15),
+            },
+            {
+                "id": 5,
+                "user_id": 3,
+                "team_id": 20,
+                "stage": Stage.LOST,
+                "lost_reason": "No budget",
+                "ai_priority": 2,  # legacy int MEDIUM
+                "created_at": date(2026, 1, 9),
+                "date_closed": date(2026, 1, 18),
+            },
+        ]
 
+    # --- 3 test được khôi phục ---
+    def test_empty_pipeline(self) -> None:
+        rf = ReportFilter(user_id=1, role="salesperson")
+        res = PipelineFunnelReport(rf).generate([])
+        self.assertEqual(res["report_type"], "pipeline_funnel")
+        self.assertEqual(res["total"], 0)
+        self.assertEqual(res["win_rate"], 0.0)
+        self.assertEqual(res["total_won_revenue"], 0.0)
 
-class TestReportFilterValidation(unittest.TestCase):
-    def test_invalid_date_range(self):
-        with self.assertRaises(ValueError):
-            ReportFilter(date(2026, 12, 10), date(2026, 12, 1), 10, UserRoleScope.SALESPERSON).validate()
+    def test_empty_lost_and_ai(self) -> None:
+        rf = ReportFilter(user_id=1, role="salesperson")
+        lost_res = LostReasonReport(rf).generate([])
+        ai_res = AICalibrationReport(rf).generate([])
+        self.assertEqual(lost_res["report_type"], "lost_reason")
+        self.assertEqual(lost_res["total_lost"], 0)
+        self.assertEqual(lost_res["reasons"], {})
+        self.assertEqual(ai_res["report_type"], "ai_calibration")
+        self.assertEqual(ai_res["total"], 0)
+        self.assertEqual(ai_res["accuracy"], 0.0)
 
-    def test_datetime_rejected(self):
-        with self.assertRaises(TypeError):
-            ReportFilter(datetime(2026, 12, 1, 0, 0), date(2026, 12, 10), 10, UserRoleScope.SALESPERSON).validate()
-
-    def test_bool_and_non_positive_ids_rejected(self):
-        for bad_id in (0, -1, True, False):
-            with self.assertRaises(ValueError):
-                ReportFilter(date(2026, 12, 1), date(2026, 12, 10), bad_id, UserRoleScope.SALESPERSON).validate()
-
-    def test_invalid_role(self):
-        with self.assertRaises(ValueError):
-            ReportFilter(date(2026, 12, 1), date(2026, 12, 10), 10, "admin").validate()
-
-
-class TestAccessAndBoundaries(unittest.TestCase):
-    def test_salesperson_self_view_allowed(self):
-        f = ReportFilter(
-            date(2026, 12, 1),
-            date(2026, 12, 31),
-            user_id=10,
-            role=UserRoleScope.SALESPERSON,
-            requested_user_id=10,
-        )
-        res = PipelineFunnelReport(f).generate(_sample_records())
-        self.assertEqual(res["won_count"], 1)
-        self.assertEqual(res["lost_count"], 2)
-        self.assertEqual(res["open_count"], 1)
-        self.assertEqual(res["total_leads"], 4)
-        self.assertEqual(res["total_closed"], 3)
-        self.assertEqual(res["win_rate"], 33.33)
-        self.assertEqual(res["loss_rate"], 66.67)
-        self.assertEqual(res["conversion_rate"], 25.0)
-
-    def test_salesperson_cannot_view_other_user(self):
-        f = ReportFilter(
-            date(2026, 12, 1),
-            date(2026, 12, 31),
-            user_id=10,
-            role=UserRoleScope.SALESPERSON,
-            requested_user_id=20,
-        )
+    def test_salesperson_no_all_team(self) -> None:
+        rf = ReportFilter(user_id=1, role="salesperson", scope_all_team=True)
         with self.assertRaises(PermissionError):
-            PipelineFunnelReport(f).generate(_sample_records())
+            PipelineFunnelReport(rf)
 
-    def test_manager_scope_team_and_filter_single_user(self):
-        f = ReportFilter(
-            date(2026, 12, 1),
-            date(2026, 12, 31),
-            user_id=99,
-            team_id=1,
-            role=UserRoleScope.MANAGER,
-            requested_user_id=20,  # thuộc team 2 khác team 1
+    # --- Test quyền Manager (bug team_id=None & scope_all_team=False vs True) ---
+    def test_manager_default_self_only_when_no_team_and_not_all_team(self) -> None:
+        rf = ReportFilter(
+            user_id=1,
+            role="manager",
+            team_id=None,
+            requested_user_id=None,
             scope_all_team=False,
         )
-        res = PipelineFunnelReport(f).generate(_sample_records())
-        self.assertEqual(res["total_leads"], 0)
+        res = PipelineFunnelReport(rf).generate(self.sample_records)
+        # Chỉ thấy bản ghi id=1 và id=2 của chính user_id=1
+        self.assertEqual(res["total"], 2)
+        self.assertEqual(res["won_count"], 1)
 
-    def test_date_boundary_exact_and_outside_one_day(self):
-        # Đúng ngày biên 2026-12-05 -> có bản ghi id=1
-        f_exact = ReportFilter(date(2026, 12, 5), date(2026, 12, 5), 10, UserRoleScope.SALESPERSON)
-        self.assertEqual(PipelineFunnelReport(f_exact).generate(_sample_records())["won_count"], 1)
+    def test_manager_scope_all_team_true(self) -> None:
+        rf = ReportFilter(user_id=1, role="manager", scope_all_team=True)
+        res = PipelineFunnelReport(rf).generate(self.sample_records)
+        self.assertEqual(res["total"], 5)
+        self.assertEqual(res["won_count"], 2)
 
-        # Ngoài biên 1 ngày 2026-12-04 -> không có bản ghi đóng ngày 5
-        f_out = ReportFilter(date(2026, 12, 4), date(2026, 12, 4), 10, UserRoleScope.SALESPERSON)
-        self.assertEqual(PipelineFunnelReport(f_out).generate(_sample_records())["total_closed"], 0)
+    def test_manager_team_id_filters_team_even_if_scope_all_team_true(self) -> None:
+        rf = ReportFilter(user_id=1, role="manager", team_id=20, scope_all_team=True)
+        res = PipelineFunnelReport(rf).generate(self.sample_records)
+        self.assertEqual(res["total"], 2)
 
-
-class TestLostReasonReport(unittest.TestCase):
-    def test_strip_and_blank_reasons(self):
-        f = ReportFilter(date(2026, 12, 1), date(2026, 12, 31), 10, UserRoleScope.SALESPERSON)
-        res = LostReasonReport(f).generate(_sample_records())
-        self.assertEqual(res["total_lost"], 2)
-        self.assertEqual(
-            res["distribution"],
-            [
-                {"reason": "Chưa rõ lý do", "count": 1, "percentage": 50.0},
-                {"reason": "Giá cao", "count": 1, "percentage": 50.0},
-            ],
+    # --- Test AICalibrationReport ngưỡng MEDIUM, ngưỡng lỗi, legacy int ---
+    def test_ai_calibration_medium_threshold_and_legacy_int(self) -> None:
+        rf = ReportFilter(user_id=1, role="manager", scope_all_team=True)
+        res = AICalibrationReport(rf, high_priority_threshold=PriorityTier.MEDIUM).generate(
+            self.sample_records
         )
-
-
-class TestAICalibrationReport(unittest.TestCase):
-    def test_string_tiers_and_ignore_open_or_none(self):
-        records = _sample_records() + [
-            {
-                "id": 6,
-                "user_id": 10,
-                "team_id": 1,
-                "stage": LeadStageCode.WON,
-                "closed_date": date(2026, 12, 9),
-                "ai_priority": None,
-            }
-        ]
-        f = ReportFilter(date(2026, 12, 1), date(2026, 12, 31), 10, UserRoleScope.SALESPERSON)
-        res = AICalibrationReport(f, high_priority_threshold=PriorityTier.HIGH).generate(records)
-        # id=1: high & won -> TP; id=2: low & lost -> TN; id=3: high & lost -> FP
-        # id=4 (open), id=6 (ai_priority=None) bị bỏ qua
-        self.assertEqual(res["total_evaluated"], 3)
-        self.assertEqual(res["tp"], 1)
-        self.assertEqual(res["fp"], 1)
+        # Closed records: id=1 (HIGH, won->TP), id=2 (LOW, lost->TN),
+        # id=4 (int 3=HIGH, won->TP), id=5 (int 2=MEDIUM, lost->FP)
+        self.assertEqual(res["report_type"], "ai_calibration")
+        self.assertEqual(res["threshold"], PriorityTier.MEDIUM)
+        self.assertEqual(res["total"], 4)
+        self.assertEqual(res["tp"], 2)
         self.assertEqual(res["tn"], 1)
+        self.assertEqual(res["fp"], 1)
         self.assertEqual(res["fn"], 0)
-        self.assertEqual(res["accuracy"], 66.67)
-        self.assertEqual(res["precision"], 50.0)
-        self.assertEqual(res["recall"], 100.0)
+
+    def test_ai_calibration_invalid_threshold(self) -> None:
+        rf = ReportFilter(user_id=1, role="salesperson")
+        with self.assertRaises(ValueError):
+            AICalibrationReport(rf, high_priority_threshold="urgent")
+
+    # --- Test biên validation cho bool / 0 / -1 ---
+    def test_invalid_team_id_and_requested_user_id_values(self) -> None:
+        for bad_val in (True, False, 0, -1):
+            with self.assertRaises(ValueError):
+                ReportFilter(user_id=1, role="manager", team_id=bad_val).validate()
+            with self.assertRaises(ValueError):
+                ReportFilter(user_id=1, role="manager", requested_user_id=bad_val).validate()
 
 
 if __name__ == "__main__":

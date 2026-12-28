@@ -1,83 +1,112 @@
-"""Flow 5 - Reporting OOP logic (Pipeline Funnel, Lost Reason, AI Calibration)."""
+"""Flow 5 - Reporting & Analytics (KAN-16)."""
+
+from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections import Counter
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 try:
-    from .constants import LeadStageCode, PriorityTier, UserRoleScope
-except ImportError:  # pragma: no cover
-    # Fallback nếu import trực tiếp khi chạy script rời
-    class PriorityTier:
+    from services.constants import PriorityTier, Stage
+except ImportError:
+    class Stage:  # type: ignore[no-redef]
+        NEW = "new"
+        QUALIFIED = "qualified"
+        PROPOSITION = "proposition"
+        WON = "won"
+        LOST = "lost"
+
+    class PriorityTier:  # type: ignore[no-redef]
         LOW = "low"
         MEDIUM = "medium"
         HIGH = "high"
 
-    class LeadStageCode:
-        NEW = "new"
-        QUALIFIED = "qualified"
-        PROPOSAL = "proposal"
-        WON = "won"
-        LOST = "lost"
 
-    class UserRoleScope:
-        SALESPERSON = "salesperson"
-        MANAGER = "manager"
-
-
-VALID_ROLES = {UserRoleScope.SALESPERSON, UserRoleScope.MANAGER}
-PRIORITY_RANK = {
+PRIORITY_ORDER: Dict[str, int] = {
     PriorityTier.LOW: 1,
     PriorityTier.MEDIUM: 2,
     PriorityTier.HIGH: 3,
 }
 
+# Hỗ trợ tương thích ngược nếu dữ liệu cũ lưu ai_priority dạng số nguyên 1/2/3
+LEGACY_PRIORITY_MAP: Dict[int, str] = {
+    1: PriorityTier.LOW,
+    2: PriorityTier.MEDIUM,
+    3: PriorityTier.HIGH,
+}
 
-def _to_date(value: Any) -> Optional[date]:
-    """Chuẩn hóa date/datetime về date; trả về None nếu rỗng."""
+
+def _parse_date(value: Any) -> Optional[date]:
     if value is None:
         return None
     if isinstance(value, datetime):
         return value.date()
     if isinstance(value, date):
         return value
-    return None
+    if isinstance(value, str):
+        raw = value.strip()
+        if not raw:
+            return None
+        return date.fromisoformat(raw[:10])
+    raise ValueError(f"Unsupported date value: {value!r}")
 
 
-def _is_positive_int(value: Any) -> bool:
-    """Kiểm tra int dương thực sự (loại trừ bool vì bool là subclass của int)."""
-    return isinstance(value, int) and not isinstance(value, bool) and value > 0
+def _validate_positive_int(value: Any, field_name: str) -> None:
+    if value is None:
+        return
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise ValueError(f"{field_name} must be a positive integer or None.")
 
 
-@dataclass(frozen=True)
+def _normalize_priority(value: Any) -> str:
+    if isinstance(value, bool) or value is None:
+        return PriorityTier.LOW
+    if isinstance(value, int):
+        return LEGACY_PRIORITY_MAP.get(value, PriorityTier.LOW)
+    normalized = str(value).strip().lower()
+    if normalized in PRIORITY_ORDER:
+        return normalized
+    return PriorityTier.LOW
+
+
+@dataclass
 class ReportFilter:
-    """Bộ lọc bất biến cho tất cả báo cáo Flow 5."""
+    """Bộ lọc báo cáo Flow 5.
 
-    date_from: date
-    date_to: date
-    user_id: int
-    role: str
+    Quy ước quyền:
+    - role="salesperson": chỉ xem dữ liệu của chính user_id, không được dùng
+      scope_all_team=True hoặc requested_user_id khác user_id.
+    - role="manager":
+        * Nếu scope_all_team=True và team_id=None: xem toàn bộ dữ liệu mọi team/user.
+        * Nếu team_id được truyền (bất kể scope_all_team): lọc theo team_id đó.
+        * Nếu scope_all_team=False và team_id=None và requested_user_id=None:
+          chỉ xem bản ghi của chính manager (rec_user_id == user_id).
+    """
+
+    date_from: Optional[date] = None
+    date_to: Optional[date] = None
+    user_id: Optional[int] = None
+    role: str = "salesperson"
     team_id: Optional[int] = None
     requested_user_id: Optional[int] = None
     scope_all_team: bool = False
 
     def validate(self) -> None:
-        if isinstance(self.date_from, datetime) or isinstance(self.date_to, datetime):
-            raise TypeError("date_from và date_to phải là kiểu date, không phải datetime.")
-        if not isinstance(self.date_from, date) or not isinstance(self.date_to, date):
-            raise TypeError("date_from và date_to phải là kiểu date.")
-        if self.date_from > self.date_to:
-            raise ValueError("date_from không được lớn hơn date_to.")
-        if not _is_positive_int(self.user_id):
-            raise ValueError("user_id phải là số nguyên dương (không nhận bool).")
-        if self.team_id is not None and not _is_positive_int(self.team_id):
-            raise ValueError("team_id phải là số nguyên dương hoặc None.")
-        if self.requested_user_id is not None and not _is_positive_int(self.requested_user_id):
-            raise ValueError("requested_user_id phải là số nguyên dương hoặc None.")
-        if self.role not in VALID_ROLES:
-            raise ValueError(f"role không hợp lệ: {self.role!r}. Chỉ chấp nhận {sorted(VALID_ROLES)}.")
+        self.date_from = _parse_date(self.date_from)
+        self.date_to = _parse_date(self.date_to)
+        if self.date_from and self.date_to and self.date_from > self.date_to:
+            raise ValueError("date_from cannot be after date_to.")
+
+        _validate_positive_int(self.user_id, "user_id")
+        _validate_positive_int(self.team_id, "team_id")
+        _validate_positive_int(self.requested_user_id, "requested_user_id")
+
+        if self.role not in {"salesperson", "manager"}:
+            raise ValueError(f"Unsupported role: {self.role!r}")
+
+        if not isinstance(self.scope_all_team, bool):
+            raise ValueError("scope_all_team must be a boolean.")
 
 
 class BaseReportGenerator(ABC):
@@ -86,135 +115,129 @@ class BaseReportGenerator(ABC):
     def __init__(self, report_filter: ReportFilter) -> None:
         self.report_filter = report_filter
         self.report_filter.validate()
+        self._validate_access()
 
     def _validate_access(self) -> None:
         f = self.report_filter
-        if f.role == UserRoleScope.SALESPERSON:
+        if f.role == "salesperson":
             if f.scope_all_team:
-                raise PermissionError("Salesperson không được phép xem toàn team.")
+                raise PermissionError("Salesperson cannot access all-team scope.")
             if f.requested_user_id is not None and f.requested_user_id != f.user_id:
-                raise PermissionError("Salesperson chỉ được xem dữ liệu của chính mình.")
-        elif f.role == UserRoleScope.MANAGER:
-            # Khi scope_all_team=False và không chỉ định requested_user_id:
-            # manager chỉ xem dữ liệu trong team_id của mình (hoặc chính mình nếu team_id=None).
-            if not f.scope_all_team and f.team_id is None and f.requested_user_id not in (None, f.user_id):
-                raise PermissionError("Manager chưa có team_id không thể lọc user khác khi scope_all_team=False.")
+                raise PermissionError("Salesperson cannot query another user's report.")
 
     def _filter_records(
         self,
-        records: List[Dict[str, Any]],
-        *,
+        records: Iterable[Dict[str, Any]],
         include_open: bool = False,
     ) -> List[Dict[str, Any]]:
-        """Lọc bản ghi theo quyền truy cập và khoảng thời gian.
-
-        - include_open=False: lọc theo closed_date (bỏ qua lead mở closed_date=None).
-        - include_open=True: dùng closed_date nếu có, ngược lại dùng created_date cho lead đang mở.
-        """
-        self._validate_access()
         f = self.report_filter
         filtered: List[Dict[str, Any]] = []
 
-        for r in records:
-            closed_dt = _to_date(r.get("closed_date"))
-            created_dt = _to_date(r.get("created_date"))
-
-            if closed_dt is not None:
-                ref_date = closed_dt
-            elif include_open and created_dt is not None:
-                ref_date = created_dt
-            else:
+        for rec in records:
+            stage = str(rec.get("stage", "")).strip().lower()
+            if not include_open and stage not in {Stage.WON, Stage.LOST}:
                 continue
 
-            if not (f.date_from <= ref_date <= f.date_to):
+            rec_date = _parse_date(rec.get("date_closed") or rec.get("created_at"))
+            if f.date_from and (rec_date is None or rec_date < f.date_from):
+                continue
+            if f.date_to and (rec_date is None or rec_date > f.date_to):
                 continue
 
-            rec_user_id = r.get("user_id")
-            rec_team_id = r.get("team_id")
+            rec_user_id = rec.get("user_id")
+            rec_team_id = rec.get("team_id")
 
-            if f.role == UserRoleScope.SALESPERSON:
+            if f.role == "salesperson":
                 if rec_user_id != f.user_id:
                     continue
-            elif f.role == UserRoleScope.MANAGER:
-                if not f.scope_all_team and f.team_id is not None and rec_team_id != f.team_id:
-                    continue
-                if f.requested_user_id is not None and rec_user_id != f.requested_user_id:
+            else:
+                if f.requested_user_id is not None:
+                    if rec_user_id != f.requested_user_id:
+                        continue
+                elif f.team_id is not None:
+                    if rec_team_id != f.team_id:
+                        continue
+                elif not f.scope_all_team and f.team_id is None and rec_user_id != f.user_id:
                     continue
 
-            filtered.append(r)
+            filtered.append(rec)
 
         return filtered
 
     @abstractmethod
-    def generate(self, records: List[Dict[str, Any]]) -> Dict[str, Any]:
-        """Sinh dữ liệu báo cáo từ danh sách bản ghi."""
+    def generate(self, records: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
+        """Sinh báo cáo từ danh sách bản ghi đầu vào."""
 
 
 class PipelineFunnelReport(BaseReportGenerator):
-    """Báo cáo phễu chuyển đổi (hỗ trợ cả lead mở và đã đóng)."""
+    """Báo cáo phễu chuyển đổi cơ hội theo từng Stage."""
 
-    def generate(self, records: List[Dict[str, Any]]) -> Dict[str, Any]:
+    STAGES: Tuple[str, ...] = (
+        Stage.NEW,
+        Stage.QUALIFIED,
+        Stage.PROPOSITION,
+        Stage.WON,
+        Stage.LOST,
+    )
+
+    def generate(self, records: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
         filtered = self._filter_records(records, include_open=True)
-        total_leads = len(filtered)
-        won_count = sum(1 for r in filtered if r.get("stage") == LeadStageCode.WON)
-        lost_count = sum(1 for r in filtered if r.get("stage") == LeadStageCode.LOST)
-        total_closed = won_count + lost_count
+        counts = {stage: 0 for stage in self.STAGES}
+        total_revenue = 0.0
 
-        win_rate = round((won_count / total_closed) * 100, 2) if total_closed > 0 else 0.0
-        loss_rate = round((lost_count / total_closed) * 100, 2) if total_closed > 0 else 0.0
-        conversion_rate = round((won_count / total_leads) * 100, 2) if total_leads > 0 else 0.0
+        for rec in filtered:
+            stage = str(rec.get("stage", "")).strip().lower()
+            if stage in counts:
+                counts[stage] += 1
+            if stage == Stage.WON:
+                total_revenue += float(rec.get("expected_revenue") or 0.0)
+
+        total = len(filtered)
+        won = counts[Stage.WON]
+        win_rate = round((won / total) * 100.0, 2) if total else 0.0
 
         return {
-            "total_leads": total_leads,
-            "total_closed": total_closed,
-            "won_count": won_count,
-            "lost_count": lost_count,
-            "open_count": total_leads - total_closed,
+            "report_type": "pipeline_funnel",
+            "total": total,
+            "stages": counts,
+            "won_count": won,
             "win_rate": win_rate,
-            "loss_rate": loss_rate,
-            "conversion_rate": conversion_rate,
+            "total_won_revenue": round(total_revenue, 2),
         }
 
 
 class LostReasonReport(BaseReportGenerator):
-    """Báo cáo phân bố lý do mất cơ hội."""
+    """Báo cáo phân tích lý do mất cơ hội."""
 
-    def generate(self, records: List[Dict[str, Any]]) -> Dict[str, Any]:
+    def generate(self, records: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
         filtered = self._filter_records(records, include_open=False)
-        lost_records = [r for r in filtered if r.get("stage") == LeadStageCode.LOST]
-        total_lost = len(lost_records)
+        reasons: Dict[str, int] = {}
+        lost_total = 0
 
-        counter: Counter[str] = Counter()
-        for r in lost_records:
-            raw_reason = r.get("lost_reason")
-            reason = raw_reason.strip() if isinstance(raw_reason, str) else ""
-            if not reason:
-                reason = "Chưa rõ lý do"
-            counter[reason] += 1
+        for rec in filtered:
+            if str(rec.get("stage", "")).strip().lower() != Stage.LOST:
+                continue
+            lost_total += 1
+            reason = str(rec.get("lost_reason") or "Unspecified").strip() or "Unspecified"
+            reasons[reason] = reasons.get(reason, 0) + 1
 
-        # Sắp xếp giảm dần theo số lượng, sau đó theo tên để kết quả ổn định
-        sorted_items: List[Tuple[str, int]] = sorted(
-            counter.most_common(),
-            key=lambda item: (-item[1], item[0]),
-        )
-
-        distribution = [
-            {
-                "reason": reason,
+        breakdown = {
+            reason: {
                 "count": count,
-                "percentage": round((count / total_lost) * 100, 2) if total_lost > 0 else 0.0,
+                "share_pct": round((count / lost_total) * 100.0, 2) if lost_total else 0.0,
             }
-            for reason, count in sorted_items
-        ]
+            for reason, count in reasons.items()
+        }
 
         return {
-            "total_lost": total_lost,
-            "distribution": distribution,
+            "report_type": "lost_reason",
+            "total_lost": lost_total,
+            "reasons": breakdown,
         }
 
 
 class AICalibrationReport(BaseReportGenerator):
-    """Báo cáo đối chiếu độ chính xác của ai_priority ('low' | 'medium' | 'high')."""
+    """Báo cáo hiệu chuẩn độ chính xác ưu tiên AI so với kết quả Won/Lost thực tế."""
 
     def __init__(
         self,
@@ -222,49 +245,43 @@ class AICalibrationReport(BaseReportGenerator):
         high_priority_threshold: str = PriorityTier.HIGH,
     ) -> None:
         super().__init__(report_filter)
-        if high_priority_threshold not in PRIORITY_RANK:
+        normalized = str(high_priority_threshold).strip().lower()
+        if normalized not in PRIORITY_ORDER:
             raise ValueError(
-                f"high_priority_threshold không hợp lệ: {high_priority_threshold!r}."
+                f"Invalid high_priority_threshold: {high_priority_threshold!r}. "
+                f"Expected one of: {', '.join(PRIORITY_ORDER.keys())}."
             )
-        self.high_priority_threshold = high_priority_threshold
+        self.high_priority_threshold = normalized
 
-    def generate(self, records: List[Dict[str, Any]]) -> Dict[str, Any]:
+    def generate(self, records: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
         filtered = self._filter_records(records, include_open=False)
-        threshold_rank = PRIORITY_RANK[self.high_priority_threshold]
+        threshold_rank = PRIORITY_ORDER[self.high_priority_threshold]
 
         tp = fp = tn = fn = 0
-        for r in filtered:
-            stage = r.get("stage")
-            if stage not in (LeadStageCode.WON, LeadStageCode.LOST):
-                continue
+        for rec in filtered:
+            stage = str(rec.get("stage", "")).strip().lower()
+            actual_won = stage == Stage.WON
+            pred_tier = _normalize_priority(rec.get("ai_priority"))
+            pred_high = PRIORITY_ORDER[pred_tier] >= threshold_rank
 
-            raw_priority = r.get("ai_priority")
-            if not isinstance(raw_priority, str):
-                continue
-            tier = raw_priority.strip().lower()
-            if tier not in PRIORITY_RANK:
-                continue
-
-            predicted_positive = PRIORITY_RANK[tier] >= threshold_rank
-            actual_positive = stage == LeadStageCode.WON
-
-            if predicted_positive and actual_positive:
+            if pred_high and actual_won:
                 tp += 1
-            elif predicted_positive and not actual_positive:
+            elif pred_high and not actual_won:
                 fp += 1
-            elif not predicted_positive and not actual_positive:
-                tn += 1
-            else:
+            elif not pred_high and actual_won:
                 fn += 1
+            else:
+                tn += 1
 
         total = tp + fp + tn + fn
-        accuracy = round(((tp + tn) / total) * 100, 2) if total > 0 else 0.0
-        precision = round((tp / (tp + fp)) * 100, 2) if (tp + fp) > 0 else 0.0
-        recall = round((tp / (tp + fn)) * 100, 2) if (tp + fn) > 0 else 0.0
+        accuracy = round(((tp + tn) / total) * 100.0, 2) if total else 0.0
+        precision = round((tp / (tp + fp)) * 100.0, 2) if (tp + fp) else 0.0
+        recall = round((tp / (tp + fn)) * 100.0, 2) if (tp + fn) else 0.0
 
         return {
+            "report_type": "ai_calibration",
             "threshold": self.high_priority_threshold,
-            "total_evaluated": total,
+            "total": total,
             "tp": tp,
             "fp": fp,
             "tn": tn,
