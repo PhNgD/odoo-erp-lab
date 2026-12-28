@@ -227,3 +227,4 @@ backups/
 *.dump
 *.sql
 *.sql.gz
+*.pyc

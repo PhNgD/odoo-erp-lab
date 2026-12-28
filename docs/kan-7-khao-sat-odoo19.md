@@ -61,7 +61,7 @@ Cài đặt và khảo sát ứng dụng CRM trên Odoo 19.0 theo cấu hình Do
 | 3 | Loại hoạt động | Quản lý các loại hoạt động. |
 | 4 | Kế hoạch hoạt động | Thiết lập kế hoạch hoạt động bán hàng. |
 | 5 | Thẻ | Quản lý thẻ phân loại. |
-| 6 | Lý do mất | Quản lý các lý do cơ hội bán hàng thất bại. |
+| 6 | Lý do mất | Quản lý các lý do cơ hội bán hàng thất bại. |## 3. Khảo sát các trường thông tin trong CRM
 
 ## 4. Dữ liệu thử nghiệm
 
@@ -123,7 +123,7 @@ Các trường Trang web và Điện thoại giúp lưu trữ thông tin liên h
 Việc tích hợp chức năng Lead với CRM giúp tập trung dữ liệu khách hàng trên cùng một hệ thống, hỗ trợ nhân viên bán hàng quản lý công việc và theo dõi quá trình phát triển từ khách hàng tiềm năng thành cơ hội kinh doanh.
 ## 6. Hình ảnh minh họa
 
-Các ảnh chụp màn hình được lưu trong thư mục `docs/image/`:
+Các ảnh chụp màn hình được lưu trong thư mục `docs/images/`:
 
 1. `01-pipeline.png` – Giao diện Pipeline.
 2. `02-thong-tin-bo-sung.png` – Tab Thông tin bổ sung.
