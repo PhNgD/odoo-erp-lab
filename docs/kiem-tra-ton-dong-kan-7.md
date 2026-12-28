@@ -11,7 +11,7 @@ Trong quá trình khảo sát, em mở một bản ghi Lead và tìm vị trí h
 
 Qua đó, em xác nhận được sự tồn tại cũng như một số đặc điểm cấu hình của trường dữ liệu này. Tuy nhiên, nguồn gốc kỹ thuật, module tạo trường và mục đích sử dụng ban đầu vẫn chưa được xác định. Vì vậy, cần tiếp tục kiểm tra để làm rõ đây là thuộc tính được tạo từ cấu hình Odoo hay được bổ sung bởi một thành phần tùy chỉnh khác.
 
-### 2.. Kiểm tra bản ghi “50.000 đ”
+### 2. Kiểm tra bản ghi “50.000 đ”
 
 Tiếp theo, em tiến hành kiểm tra bản ghi có tên “50.000 đ” xuất hiện trong hệ thống CRM nhằm xác định nguồn gốc và mục đích của dữ liệu này.
 
