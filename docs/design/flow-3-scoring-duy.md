@@ -1,4 +1,4 @@
-# Flow 3 (`P3`) — Chấm điểm tiềm năng Lead (`CRM-AI-01`)
+ Chấm điểm tiềm năng Lead (`CRM-AI-01`)
 
 - **Phụ trách:** `phngduy` (`KAN-12`)
 - **File code:** `services/constants.py`, `services/flow3_scoring.py`
