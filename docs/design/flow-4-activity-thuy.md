@@ -81,32 +81,10 @@ Mục tiêu của luồng này là giúp việc phân công rõ ràng hơn, hạ
 - Các trường hợp lỗi được thông báo rõ ràng.
 
 ## 4. Flowchart – Quy trình hoạt động
-```mermaid
-flowchart TD
-    subgraph FlowA[Luồng A: Phân công & tạo Activity]
-        A1([Bắt đầu]) --> A2[Kiểm tra quyền & Lead hợp lệ]
-        A2 --> A3[Lọc nhân viên active=True]
-        A3 --> A4{Có nhân viên?}
-        A4 -- Không --> A5[Báo lỗi / Fallback]
-        A4 -- Có --> A6[Chọn theo RoundRobin / PriorityTier]
-        A6 --> A7[Ghi D7 erp_assignment_log]
-        A7 --> A8{Đã tồn tại Activity trùng?}
-        A8 -- Có --> A9[Bỏ qua tạo trùng]
-        A8 -- Không --> A10[Tạo Activity đầu tiên tại D6]
-        A9 --> A11([Kết thúc])
-        A10 --> A11
-        A5 --> A11
-    end
 
-    subgraph FlowB[Luồng B: Quét Activity quá hạn]
-        B1([Bắt đầu]) --> B2[Lấy Activity chưa done]
-        B2 --> B3{deadline < today?}
-        B3 -- Có --> B4[Cảnh báo quá hạn / SLA]
-        B3 -- Không --> B5[Giữ trạng thái theo dõi]
-        B4 --> B6([Kết thúc])
-        B5 --> B6
-    end
-```
+<img width="597" height="2080" alt="Luồng A drawio" src="https://github.com/user-attachments/assets/f80b838d-4665-49ab-bdb2-cfeaa394beaa" />
+<img width="342" height="2080" alt="Luồng B drawio" src="https://github.com/user-attachments/assets/76a6ec7a-5d7e-4889-8f96-658e3270202b" />
+
 <img width="702" height="2000" alt="flow-4-activity drawio (3)" src="https://github.com/user-attachments/assets/efb645d5-1fb0-4ebf-a55a-a058831970c5" />
 
 
