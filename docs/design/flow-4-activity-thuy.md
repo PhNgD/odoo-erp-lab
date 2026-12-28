@@ -81,7 +81,8 @@ Mục tiêu của luồng này là giúp việc phân công rõ ràng hơn, hạ
 - Các trường hợp lỗi được thông báo rõ ràng.
 
 ## 4. Flowchart – Quy trình hoạt động
-![Flow 4 Activity Diagram](./Untitled_Diagram.png)
+<img width="692" height="1960" alt="flow-4-activity drawio (1)" src="https://github.com/user-attachments/assets/a73ae331-fa75-4b0e-a211-7b6cab026695" />
+
 
 ## 5. DFD – Sơ đồ luồng dữ liệu P4
 
