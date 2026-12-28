@@ -81,34 +81,7 @@ Mục tiêu của luồng này là giúp việc phân công rõ ràng hơn, hạ
 - Các trường hợp lỗi được thông báo rõ ràng.
 
 ## 4. Flowchart – Quy trình hoạt động
-
-```mermaid
-flowchart TD
-    A([Bắt đầu]) --> B[Quản lý chọn Lead]
-    B --> C[Kiểm tra quyền và Lead]
-    C --> D{Thông tin hợp lệ?}
-    D -- Không --> E[Thông báo lỗi]
-    E --> Z([Kết thúc])
-    D -- Có --> F[Lấy danh sách nhân viên]
-    F --> G{Có nhân viên phù hợp?}
-    G -- Không --> H[Thông báo chưa thể phân công]
-    H --> Z
-    G -- Có --> I[Chọn chiến lược phân công]
-    I --> J[Thực hiện phân công]
-    J --> K[Cập nhật người phụ trách]
-    K --> L[Ghi lịch sử D7]
-    L --> M[Tạo Activity đầu tiên tại D6]
-    M --> N{Tạo Activity thành công?}
-    N -- Không --> O[Ghi nhận lỗi và xử lý đối soát]
-    N -- Có --> P[Thông báo kết quả]
-    O --> Z
-    P --> Q[Kiểm tra deadline]
-    Q --> R{Chưa hoàn thành và deadline < today?}
-    R -- Có --> S[Hiển thị cảnh báo quá hạn]
-    R -- Không --> T[Tiếp tục theo dõi]
-    S --> Z
-    T --> Z
-```
+![Flow 4 Activity Diagram](./Untitled_Diagram.png)
 
 ## 5. DFD – Sơ đồ luồng dữ liệu P4
 
