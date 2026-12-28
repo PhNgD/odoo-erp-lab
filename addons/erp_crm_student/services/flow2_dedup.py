@@ -37,6 +37,8 @@ class DuplicateAlert:
     resolution_note: str = ""
 
     def __post_init__(self) -> None:
+        if not isinstance(self.status, DuplicateStatus):
+            raise DedupError(f"status không hợp lệ: {self.status!r}")
         for lead_id in (self.source_lead_id, self.matched_lead_id):
             if type(lead_id) is not int or lead_id <= 0:
                 raise DedupError("lead_id phai la so nguyen duong.")
@@ -197,6 +199,10 @@ def resolve_alert(
     """pending -> merged (chỉ Manager) hoặc ignored (bắt buộc lý do)."""
     if alert.status is not DuplicateStatus.PENDING:
         raise DedupError("Canh bao da duoc xu ly.")
+    if not isinstance(new_status, DuplicateStatus):
+        raise DedupError(f"new_status không hợp lệ: {new_status!r}")
+    if not isinstance(role, UserRoleScope):
+        raise DedupError(f"role không hợp lệ: {role!r}")
     if new_status not in (DuplicateStatus.MERGED, DuplicateStatus.IGNORED):
         raise DedupError("Trang thai moi phai la merged hoac ignored.")
     if new_status is DuplicateStatus.MERGED and role is not UserRoleScope.MANAGER:

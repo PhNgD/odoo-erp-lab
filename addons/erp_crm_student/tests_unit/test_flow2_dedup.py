@@ -166,3 +166,14 @@ class TestFlow2Dedup(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RawStringStatusTest(unittest.TestCase):
+    def test_reject_raw_string_status(self):
+        alert = DuplicateAlert(1, 2, 1.0, "exact_phone")
+        for raw in ("merged", "ignored"):
+            with self.subTest(raw=raw):
+                with self.assertRaises(DedupError):
+                    resolve_alert(alert, raw, UserRoleScope.SALESPERSON)
+                with self.assertRaises(DedupError):
+                    DuplicateAlert(1, 2, 1.0, "exact_phone", status=raw)
