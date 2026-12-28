@@ -81,7 +81,8 @@ Mục tiêu của luồng này là giúp việc phân công rõ ràng hơn, hạ
 - Các trường hợp lỗi được thông báo rõ ràng.
 
 ## 4. Flowchart – Quy trình hoạt động
-<img width="702" height="2000" alt="flow-4-activity drawio (2)" src="https://github.com/user-attachments/assets/e1f7003b-973d-41d1-a62e-895b8f98da8a" />
+<img width="702" height="2000" alt="flow-4-activity drawio (3)" src="https://github.com/user-attachments/assets/efb645d5-1fb0-4ebf-a55a-a058831970c5" />
+
 
 
 
