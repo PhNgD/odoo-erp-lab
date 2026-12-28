@@ -76,18 +76,18 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-    S([Bắt đầu]) --> I[/Nhận ReportFilter & records/]
-    I --> V{validate(): ngày, ID, role hợp lệ?}
-    V -- Không --> E1[Ném ValueError] --> END([Kết thúc])
-    V -- Có --> A{Quyền truy cập hợp lệ?}
-    A -- Không --> E2[Ném PermissionError] --> END
-    A -- Có --> F[Lọc theo stage, khoảng ngày, user/team]
-    F --> C{Có bản ghi phù hợp?}
-    C -- Không --> Z[Trả số lượng = 0, tỷ lệ = 0.0] --> END
-    C -- Có --> T{Loại báo cáo}
-    T -- Funnel --> R1[Đếm 5 stage, tổng doanh thu won, tính win_rate] --> END
-    T -- Lost Reason --> R2[Gom lý do mất, trống -> Unspecified, tính share_pct] --> END
-    T -- AI Calibration --> R3[Bỏ qua nhãn AI sai, tính TP/FP/TN/FN, acc/prec/rec] --> END
+    S(["Bắt đầu"]) --> I[/"Nhận ReportFilter & records"/]
+    I --> V{"validate(): ngày, ID, role hợp lệ?"}
+    V -- Không --> E1["Ném ValueError"] --> KT(["Kết thúc"])
+    V -- Có --> A{"Quyền truy cập hợp lệ?"}
+    A -- Không --> E2["Ném PermissionError"] --> KT
+    A -- Có --> F["Lọc theo stage, khoảng ngày, user/team"]
+    F --> C{"Có bản ghi phù hợp?"}
+    C -- Không --> Z["Trả số lượng = 0, tỷ lệ = 0.0"] --> KT
+    C -- Có --> T{"Loại báo cáo"}
+    T -- Funnel --> R1["Đếm 5 stage, tổng doanh thu won, tính win_rate"] --> KT
+    T -- Lost Reason --> R2["Gom lý do mất, trống → Unspecified, tính share_pct"] --> KT
+    T -- AI Calibration --> R3["Bỏ qua nhãn AI sai, tính TP/FP/TN/FN, acc/prec/rec"] --> KT
 ```
 
 ## 4. DFD riêng tiến trình P5
