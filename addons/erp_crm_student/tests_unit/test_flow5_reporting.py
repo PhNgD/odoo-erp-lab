@@ -3,7 +3,7 @@
 import unittest
 from datetime import date
 
-from services.constants import PriorityTier, Stage
+from services.constants import LeadStageCode, PriorityTier, UserRoleScope
 from services.flow5_reporting import (
     AICalibrationReport,
     LostReasonReport,
@@ -19,7 +19,7 @@ class TestFlow5Reporting(unittest.TestCase):
                 "id": 1,
                 "user_id": 1,
                 "team_id": 10,
-                "stage": Stage.WON,
+                "stage": LeadStageCode.WON,
                 "expected_revenue": 1000.0,
                 "ai_priority": PriorityTier.HIGH,
                 "created_at": date(2026, 1, 5),
@@ -29,7 +29,7 @@ class TestFlow5Reporting(unittest.TestCase):
                 "id": 2,
                 "user_id": 1,
                 "team_id": 10,
-                "stage": Stage.LOST,
+                "stage": LeadStageCode.LOST,
                 "lost_reason": "Price too high",
                 "ai_priority": PriorityTier.LOW,
                 "created_at": date(2026, 1, 6),
@@ -39,7 +39,7 @@ class TestFlow5Reporting(unittest.TestCase):
                 "id": 3,
                 "user_id": 2,
                 "team_id": 10,
-                "stage": Stage.PROPOSITION,
+                "stage": LeadStageCode.PROPOSITION,
                 "expected_revenue": 500.0,
                 "ai_priority": PriorityTier.MEDIUM,
                 "created_at": date(2026, 1, 7),
@@ -48,7 +48,7 @@ class TestFlow5Reporting(unittest.TestCase):
                 "id": 4,
                 "user_id": 3,
                 "team_id": 20,
-                "stage": Stage.WON,
+                "stage": LeadStageCode.WON,
                 "expected_revenue": 2500.0,
                 "ai_priority": 3,  # legacy int HIGH
                 "created_at": date(2026, 1, 8),
@@ -58,7 +58,7 @@ class TestFlow5Reporting(unittest.TestCase):
                 "id": 5,
                 "user_id": 3,
                 "team_id": 20,
-                "stage": Stage.LOST,
+                "stage": LeadStageCode.LOST,
                 "lost_reason": "No budget",
                 "ai_priority": 2,  # legacy int MEDIUM
                 "created_at": date(2026, 1, 9),
@@ -66,9 +66,9 @@ class TestFlow5Reporting(unittest.TestCase):
             },
         ]
 
-    # --- 3 test được khôi phục ---
+    # --- Test rỗng ---
     def test_empty_pipeline(self) -> None:
-        rf = ReportFilter(user_id=1, role="salesperson")
+        rf = ReportFilter(user_id=1, role=UserRoleScope.SALESPERSON)
         res = PipelineFunnelReport(rf).generate([])
         self.assertEqual(res["report_type"], "pipeline_funnel")
         self.assertEqual(res["total"], 0)
@@ -76,7 +76,7 @@ class TestFlow5Reporting(unittest.TestCase):
         self.assertEqual(res["total_won_revenue"], 0.0)
 
     def test_empty_lost_and_ai(self) -> None:
-        rf = ReportFilter(user_id=1, role="salesperson")
+        rf = ReportFilter(user_id=1, role=UserRoleScope.SALESPERSON)
         lost_res = LostReasonReport(rf).generate([])
         ai_res = AICalibrationReport(rf).generate([])
         self.assertEqual(lost_res["report_type"], "lost_reason")
@@ -86,12 +86,23 @@ class TestFlow5Reporting(unittest.TestCase):
         self.assertEqual(ai_res["total"], 0)
         self.assertEqual(ai_res["accuracy"], 0.0)
 
+    # --- Test quyền Salesperson ---
     def test_salesperson_no_all_team(self) -> None:
         rf = ReportFilter(user_id=1, role="salesperson", scope_all_team=True)
         with self.assertRaises(PermissionError):
             PipelineFunnelReport(rf)
 
-    # --- Test quyền Manager (bug team_id=None & scope_all_team=False vs True) ---
+    def test_salesperson_cannot_query_other_user(self) -> None:
+        rf = ReportFilter(user_id=1, role="salesperson", requested_user_id=2)
+        with self.assertRaises(PermissionError):
+            PipelineFunnelReport(rf)
+
+    def test_salesperson_none_user_id_blocked(self) -> None:
+        rf = ReportFilter(user_id=None, role="salesperson")
+        with self.assertRaises(PermissionError):
+            PipelineFunnelReport(rf)
+
+    # --- Test quyền Manager ---
     def test_manager_default_self_only_when_no_team_and_not_all_team(self) -> None:
         rf = ReportFilter(
             user_id=1,
@@ -101,7 +112,6 @@ class TestFlow5Reporting(unittest.TestCase):
             scope_all_team=False,
         )
         res = PipelineFunnelReport(rf).generate(self.sample_records)
-        # Chỉ thấy bản ghi id=1 và id=2 của chính user_id=1
         self.assertEqual(res["total"], 2)
         self.assertEqual(res["won_count"], 1)
 
@@ -116,28 +126,89 @@ class TestFlow5Reporting(unittest.TestCase):
         res = PipelineFunnelReport(rf).generate(self.sample_records)
         self.assertEqual(res["total"], 2)
 
-    # --- Test AICalibrationReport ngưỡng MEDIUM, ngưỡng lỗi, legacy int ---
+    def test_manager_both_team_id_and_requested_user_id(self) -> None:
+        # user_id=2 thuộc team 10 -> khớp team 20 phải trả 0
+        rf_mismatch = ReportFilter(user_id=1, role="manager", team_id=20, requested_user_id=2)
+        self.assertEqual(PipelineFunnelReport(rf_mismatch).generate(self.sample_records)["total"], 0)
+
+        # user_id=3 thuộc team 20 -> khớp cả 2 phải trả 2
+        rf_match = ReportFilter(user_id=1, role="manager", team_id=20, requested_user_id=3)
+        self.assertEqual(PipelineFunnelReport(rf_match).generate(self.sample_records)["total"], 2)
+
+    # --- Test PipelineFunnelReport ---
+    def test_pipeline_total_ignores_unknown_stage(self) -> None:
+        records = [
+            {"id": 1, "user_id": 1, "team_id": 10, "stage": LeadStageCode.WON, "created_at": date(2026, 1, 5)},
+            {"id": 2, "user_id": 1, "team_id": 10, "stage": "unknown_stage", "created_at": date(2026, 1, 6)},
+        ]
+        rf = ReportFilter(user_id=1, role="salesperson")
+        res = PipelineFunnelReport(rf).generate(records)
+        self.assertEqual(res["total"], 1)
+
+    # --- Test LostReasonReport ---
+    def test_lost_reason_handles_normal_blank_and_none(self) -> None:
+        records = [
+            {"id": 1, "user_id": 1, "stage": LeadStageCode.LOST, "lost_reason": "Too slow", "date_closed": date(2026, 1, 10)},
+            {"id": 2, "user_id": 1, "stage": LeadStageCode.LOST, "lost_reason": "   ", "date_closed": date(2026, 1, 11)},
+            {"id": 3, "user_id": 1, "stage": LeadStageCode.LOST, "lost_reason": None, "date_closed": date(2026, 1, 12)},
+        ]
+        rf = ReportFilter(user_id=1, role="salesperson")
+        res = LostReasonReport(rf).generate(records)
+        self.assertEqual(res["total_lost"], 3)
+        self.assertEqual(res["reasons"]["Too slow"]["count"], 1)
+        self.assertEqual(res["reasons"]["Unspecified"]["count"], 2)
+
+    # --- Test AICalibrationReport ---
     def test_ai_calibration_medium_threshold_and_legacy_int(self) -> None:
         rf = ReportFilter(user_id=1, role="manager", scope_all_team=True)
         res = AICalibrationReport(rf, high_priority_threshold=PriorityTier.MEDIUM).generate(
             self.sample_records
         )
-        # Closed records: id=1 (HIGH, won->TP), id=2 (LOW, lost->TN),
-        # id=4 (int 3=HIGH, won->TP), id=5 (int 2=MEDIUM, lost->FP)
         self.assertEqual(res["report_type"], "ai_calibration")
-        self.assertEqual(res["threshold"], PriorityTier.MEDIUM)
+        self.assertEqual(res["threshold"], "medium")
         self.assertEqual(res["total"], 4)
         self.assertEqual(res["tp"], 2)
         self.assertEqual(res["tn"], 1)
         self.assertEqual(res["fp"], 1)
         self.assertEqual(res["fn"], 0)
 
+    def test_ai_calibration_skips_missing_or_invalid_priority(self) -> None:
+        records = [
+            {"id": 1, "user_id": 1, "stage": LeadStageCode.WON, "ai_priority": PriorityTier.HIGH, "date_closed": date(2026, 1, 10)},
+            {"id": 2, "user_id": 1, "stage": LeadStageCode.LOST, "ai_priority": None, "date_closed": date(2026, 1, 11)},
+            {"id": 3, "user_id": 1, "stage": LeadStageCode.WON, "ai_priority": "urgent", "date_closed": date(2026, 1, 12)},
+        ]
+        rf = ReportFilter(user_id=1, role="salesperson")
+        res = AICalibrationReport(rf).generate(records)
+        self.assertEqual(res["total"], 1)
+        self.assertEqual(res["tp"], 1)
+
     def test_ai_calibration_invalid_threshold(self) -> None:
         rf = ReportFilter(user_id=1, role="salesperson")
         with self.assertRaises(ValueError):
             AICalibrationReport(rf, high_priority_threshold="urgent")
 
-    # --- Test biên validation cho bool / 0 / -1 ---
+    # --- Test biên validation ---
+    def test_date_from_after_date_to(self) -> None:
+        rf = ReportFilter(
+            user_id=1,
+            role="salesperson",
+            date_from=date(2026, 2, 1),
+            date_to=date(2026, 1, 1),
+        )
+        with self.assertRaises(ValueError):
+            rf.validate()
+
+    def test_invalid_date_string_with_trailing_chars(self) -> None:
+        rf = ReportFilter(user_id=1, role="salesperson", date_from="2026-01-10abc")  # type: ignore[arg-type]
+        with self.assertRaises(ValueError):
+            rf.validate()
+
+    def test_invalid_role(self) -> None:
+        rf = ReportFilter(user_id=1, role="admin")
+        with self.assertRaises(ValueError):
+            rf.validate()
+
     def test_invalid_team_id_and_requested_user_id_values(self) -> None:
         for bad_val in (True, False, 0, -1):
             with self.assertRaises(ValueError):

@@ -5,35 +5,44 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from datetime import date, datetime
+from enum import Enum
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-try:
-    from services.constants import PriorityTier, Stage
-except ImportError:
-    class Stage:  # type: ignore[no-redef]
-        NEW = "new"
-        QUALIFIED = "qualified"
-        PROPOSITION = "proposition"
-        WON = "won"
-        LOST = "lost"
+from .constants import LeadStageCode, PriorityTier, UserRoleScope
 
-    class PriorityTier:  # type: ignore[no-redef]
-        LOW = "low"
-        MEDIUM = "medium"
-        HIGH = "high"
+
+def _unwrap_enum_str(value: Any) -> str:
+    """Tách .value nếu là Enum để tránh bẫy str(Enum) trên Python 3.11+."""
+    if value is None or isinstance(value, bool):
+        return ""
+    raw = value.value if isinstance(value, Enum) else value
+    return str(raw).strip().lower()
 
 
 PRIORITY_ORDER: Dict[str, int] = {
-    PriorityTier.LOW: 1,
-    PriorityTier.MEDIUM: 2,
-    PriorityTier.HIGH: 3,
+    _unwrap_enum_str(PriorityTier.LOW): 1,
+    _unwrap_enum_str(PriorityTier.MEDIUM): 2,
+    _unwrap_enum_str(PriorityTier.HIGH): 3,
 }
 
 # Hỗ trợ tương thích ngược nếu dữ liệu cũ lưu ai_priority dạng số nguyên 1/2/3
 LEGACY_PRIORITY_MAP: Dict[int, str] = {
-    1: PriorityTier.LOW,
-    2: PriorityTier.MEDIUM,
-    3: PriorityTier.HIGH,
+    1: _unwrap_enum_str(PriorityTier.LOW),
+    2: _unwrap_enum_str(PriorityTier.MEDIUM),
+    3: _unwrap_enum_str(PriorityTier.HIGH),
+}
+
+CLOSED_STAGES = {
+    _unwrap_enum_str(LeadStageCode.WON),
+    _unwrap_enum_str(LeadStageCode.LOST),
+}
+
+STAGE_WON = _unwrap_enum_str(LeadStageCode.WON)
+STAGE_LOST = _unwrap_enum_str(LeadStageCode.LOST)
+
+VALID_ROLES = {
+    _unwrap_enum_str(UserRoleScope.SALESPERSON),
+    _unwrap_enum_str(UserRoleScope.MANAGER),
 }
 
 
@@ -48,7 +57,7 @@ def _parse_date(value: Any) -> Optional[date]:
         raw = value.strip()
         if not raw:
             return None
-        return date.fromisoformat(raw[:10])
+        return date.fromisoformat(raw)
     raise ValueError(f"Unsupported date value: {value!r}")
 
 
@@ -59,15 +68,16 @@ def _validate_positive_int(value: Any, field_name: str) -> None:
         raise ValueError(f"{field_name} must be a positive integer or None.")
 
 
-def _normalize_priority(value: Any) -> str:
+def _normalize_priority(value: Any) -> Optional[str]:
+    """Chuẩn hóa ai_priority; trả None nếu thiếu hoặc không hợp lệ để bỏ qua."""
     if isinstance(value, bool) or value is None:
-        return PriorityTier.LOW
+        return None
     if isinstance(value, int):
-        return LEGACY_PRIORITY_MAP.get(value, PriorityTier.LOW)
-    normalized = str(value).strip().lower()
+        return LEGACY_PRIORITY_MAP.get(value)
+    normalized = _unwrap_enum_str(value)
     if normalized in PRIORITY_ORDER:
         return normalized
-    return PriorityTier.LOW
+    return None
 
 
 @dataclass
@@ -75,11 +85,11 @@ class ReportFilter:
     """Bộ lọc báo cáo Flow 5.
 
     Quy ước quyền:
-    - role="salesperson": chỉ xem dữ liệu của chính user_id, không được dùng
-      scope_all_team=True hoặc requested_user_id khác user_id.
+    - role="salesperson": bắt buộc có user_id dương; chỉ xem dữ liệu của chính user_id,
+      không được dùng scope_all_team=True hoặc requested_user_id khác user_id.
     - role="manager":
-        * Nếu scope_all_team=True và team_id=None: xem toàn bộ dữ liệu mọi team/user.
-        * Nếu team_id được truyền (bất kể scope_all_team): lọc theo team_id đó.
+        * Nếu truyền requested_user_id và/hoặc team_id: lọc theo tất cả điều kiện được truyền.
+        * Nếu scope_all_team=True và không truyền team_id/requested_user_id: xem toàn bộ.
         * Nếu scope_all_team=False và team_id=None và requested_user_id=None:
           chỉ xem bản ghi của chính manager (rec_user_id == user_id).
     """
@@ -102,7 +112,8 @@ class ReportFilter:
         _validate_positive_int(self.team_id, "team_id")
         _validate_positive_int(self.requested_user_id, "requested_user_id")
 
-        if self.role not in {"salesperson", "manager"}:
+        self.role = _unwrap_enum_str(self.role)
+        if self.role not in VALID_ROLES:
             raise ValueError(f"Unsupported role: {self.role!r}")
 
         if not isinstance(self.scope_all_team, bool):
@@ -119,7 +130,9 @@ class BaseReportGenerator(ABC):
 
     def _validate_access(self) -> None:
         f = self.report_filter
-        if f.role == "salesperson":
+        if f.role == _unwrap_enum_str(UserRoleScope.SALESPERSON):
+            if f.user_id is None:
+                raise PermissionError("Salesperson must have a valid user_id.")
             if f.scope_all_team:
                 raise PermissionError("Salesperson cannot access all-team scope.")
             if f.requested_user_id is not None and f.requested_user_id != f.user_id:
@@ -131,11 +144,12 @@ class BaseReportGenerator(ABC):
         include_open: bool = False,
     ) -> List[Dict[str, Any]]:
         f = self.report_filter
+        salesperson_role = _unwrap_enum_str(UserRoleScope.SALESPERSON)
         filtered: List[Dict[str, Any]] = []
 
         for rec in records:
-            stage = str(rec.get("stage", "")).strip().lower()
-            if not include_open and stage not in {Stage.WON, Stage.LOST}:
+            stage = _unwrap_enum_str(rec.get("stage"))
+            if not include_open and stage not in CLOSED_STAGES:
                 continue
 
             rec_date = _parse_date(rec.get("date_closed") or rec.get("created_at"))
@@ -147,17 +161,20 @@ class BaseReportGenerator(ABC):
             rec_user_id = rec.get("user_id")
             rec_team_id = rec.get("team_id")
 
-            if f.role == "salesperson":
+            if f.role == salesperson_role:
                 if rec_user_id != f.user_id:
                     continue
             else:
-                if f.requested_user_id is not None:
-                    if rec_user_id != f.requested_user_id:
-                        continue
-                elif f.team_id is not None:
-                    if rec_team_id != f.team_id:
-                        continue
-                elif not f.scope_all_team and f.team_id is None and rec_user_id != f.user_id:
+                if f.requested_user_id is not None and rec_user_id != f.requested_user_id:
+                    continue
+                if f.team_id is not None and rec_team_id != f.team_id:
+                    continue
+                if (
+                    f.requested_user_id is None
+                    and f.team_id is None
+                    and not f.scope_all_team
+                    and rec_user_id != f.user_id
+                ):
                     continue
 
             filtered.append(rec)
@@ -170,14 +187,14 @@ class BaseReportGenerator(ABC):
 
 
 class PipelineFunnelReport(BaseReportGenerator):
-    """Báo cáo phễu chuyển đổi cơ hội theo từng Stage."""
+    """Báo cáo phễu chuyển đổi cơ hội theo từng LeadStageCode."""
 
     STAGES: Tuple[str, ...] = (
-        Stage.NEW,
-        Stage.QUALIFIED,
-        Stage.PROPOSITION,
-        Stage.WON,
-        Stage.LOST,
+        _unwrap_enum_str(LeadStageCode.NEW),
+        _unwrap_enum_str(LeadStageCode.QUALIFIED),
+        _unwrap_enum_str(LeadStageCode.PROPOSITION),
+        _unwrap_enum_str(LeadStageCode.WON),
+        _unwrap_enum_str(LeadStageCode.LOST),
     )
 
     def generate(self, records: Iterable[Dict[str, Any]]) -> Dict[str, Any]:
@@ -186,14 +203,14 @@ class PipelineFunnelReport(BaseReportGenerator):
         total_revenue = 0.0
 
         for rec in filtered:
-            stage = str(rec.get("stage", "")).strip().lower()
+            stage = _unwrap_enum_str(rec.get("stage"))
             if stage in counts:
                 counts[stage] += 1
-            if stage == Stage.WON:
+            if stage == STAGE_WON:
                 total_revenue += float(rec.get("expected_revenue") or 0.0)
 
-        total = len(filtered)
-        won = counts[Stage.WON]
+        total = sum(counts.values())
+        won = counts[STAGE_WON]
         win_rate = round((won / total) * 100.0, 2) if total else 0.0
 
         return {
@@ -215,10 +232,13 @@ class LostReasonReport(BaseReportGenerator):
         lost_total = 0
 
         for rec in filtered:
-            if str(rec.get("stage", "")).strip().lower() != Stage.LOST:
+            if _unwrap_enum_str(rec.get("stage")) != STAGE_LOST:
                 continue
             lost_total += 1
-            reason = str(rec.get("lost_reason") or "Unspecified").strip() or "Unspecified"
+            raw_reason = rec.get("lost_reason")
+            reason = str(raw_reason).strip() if raw_reason is not None else ""
+            if not reason:
+                reason = "Unspecified"
             reasons[reason] = reasons.get(reason, 0) + 1
 
         breakdown = {
@@ -242,10 +262,10 @@ class AICalibrationReport(BaseReportGenerator):
     def __init__(
         self,
         report_filter: ReportFilter,
-        high_priority_threshold: str = PriorityTier.HIGH,
+        high_priority_threshold: Any = PriorityTier.HIGH,
     ) -> None:
         super().__init__(report_filter)
-        normalized = str(high_priority_threshold).strip().lower()
+        normalized = _unwrap_enum_str(high_priority_threshold)
         if normalized not in PRIORITY_ORDER:
             raise ValueError(
                 f"Invalid high_priority_threshold: {high_priority_threshold!r}. "
@@ -259,9 +279,12 @@ class AICalibrationReport(BaseReportGenerator):
 
         tp = fp = tn = fn = 0
         for rec in filtered:
-            stage = str(rec.get("stage", "")).strip().lower()
-            actual_won = stage == Stage.WON
             pred_tier = _normalize_priority(rec.get("ai_priority"))
+            if pred_tier is None:
+                continue
+
+            stage = _unwrap_enum_str(rec.get("stage"))
+            actual_won = stage == STAGE_WON
             pred_high = PRIORITY_ORDER[pred_tier] >= threshold_rank
 
             if pred_high and actual_won:

@@ -2,9 +2,9 @@
 
 ## 1. Mục tiêu & Phạm vi
 Flow 5 cung cấp lớp sinh báo cáo OOP phục vụ phân tích hiệu suất kinh doanh và hiệu chuẩn AI:
-- `PipelineFunnelReport`: Thống kê số lượng cơ hội theo từng `stage`, tỷ lệ chốt (`win_rate`) và doanh thu thắng.
+- `PipelineFunnelReport`: Thống kê số lượng cơ hội theo từng `LeadStageCode`, tỷ lệ chốt (`win_rate`) và doanh thu thắng.
 - `LostReasonReport`: Phân tích tỷ trọng lý do mất cơ hội.
-- `AICalibrationReport`: Đánh giá ma trận nhầm lẫn (TP/FP/TN/FN), `accuracy`, `precision`, `recall` của nhãn ưu tiên AI (`"low" / "medium" / "high"` hoặc giá trị số nguyên cũ `1 / 2 / 3`).
+- `AICalibrationReport`: Đánh giá ma trận nhầm lẫn (TP/FP/TN/FN), `accuracy`, `precision`, `recall` của nhãn ưu tiên AI (`"low" / "medium" / "high"` hoặc giá trị số nguyên cũ `1 / 2 / 3`; bỏ qua bản ghi thiếu/sai `ai_priority`).
 
 ## 2. Đặc tả Use Case
 
