@@ -39,27 +39,7 @@
 
 ## 3. Activity / Flowchart (`P3`)
 
-```mermaid
-flowchart TD
-    S(["Bắt đầu: Yêu cầu chấm điểm Lead"]) --> IN[/"Nhận LeadFeatures<br/>(lead_id, revenue, email, phone, consent)"/]
-    IN --> D1{"Dữ liệu đầu vào hợp lệ?"}
-    D1 -- "Không" --> ERR["Ném ScoringError"]
-    ERR --> E1(["Kết thúc lỗi"])
-    D1 -- "Có" --> D2{"Chiến lược chấm điểm?"}
-    D2 -- "RuleBasedScorer" --> P1["Cộng trọng số revenue, email, phone"]
-    D2 -- "MLScorer" --> D3{"Đã nạp model ML &<br/>xác suất thuộc [0, 1]?"}
-    D3 -- "Không" --> ERR
-    D3 -- "Có" --> P2["Quy đổi xác suất * 100"]
-    P1 --> D4{"consent_granted = True?<br/>(QT5)"}
-    D4 -- "Có" --> P3["Cộng trọng số consent &<br/>eligible_for_outreach = True"]
-    D4 -- "Không" --> P4["Ghi lý do thiếu QT5 &<br/>eligible_for_outreach = False"]
-    P2 --> P5["Kẹp điểm [0, 100] & ánh xạ PriorityTier"]
-    P3 --> P5
-    P4 --> P5
-    P5 --> OUT[/"Trả ScoringResult & to_log_dict()"/]
-    OUT -.-> DB[("D5: erp_lead_score_log<br/>(khi nối Odoo ORM)")]
-    OUT --> E2(["Kết thúc thành công"])
-```
+![Activity Flowchart Flow 3](./diagrams/flow3-activity.png)
 
 ## 4. DFD riêng tiến trình `P3`
 
@@ -80,60 +60,7 @@ flowchart LR
 
 ## 5. Class Diagram (UML) & ERD phần mình
 
-```mermaid
-classDiagram
-    class PriorityTier {
-        <<Enum>>
-        LOW = "low"
-        MEDIUM = "medium"
-        HIGH = "high"
-    }
-    class LeadFeatures {
-        <<dataclass>>
-        +int lead_id
-        +float expected_revenue
-        +bool has_email
-        +bool has_phone
-        +bool consent_granted
-    }
-    class ScoringResult {
-        <<dataclass>>
-        +int lead_id
-        +float score
-        +PriorityTier priority_tier
-        +str scorer_version
-        +bool eligible_for_outreach
-        +tuple reasons
-        +to_log_dict() dict
-    }
-    class BaseLeadScorer {
-        <<abstract>>
-        +str VERSION
-        +score(features)* ScoringResult
-        +score_batch(items) list
-        #_validate_features(features) None
-        #_clamp_score(value) float
-        #_to_tier(value) PriorityTier
-    }
-    class RuleBasedScorer {
-        +str VERSION
-        +dict DEFAULT_WEIGHTS
-        -dict _weights
-        +weights dict
-        +score(features) ScoringResult
-    }
-    class MLScorer {
-        -Any _model
-        +str VERSION
-        +score(features) ScoringResult
-    }
-
-    BaseLeadScorer <|-- RuleBasedScorer
-    BaseLeadScorer <|-- MLScorer
-    BaseLeadScorer ..> LeadFeatures : nhan
-    BaseLeadScorer ..> ScoringResult : tra ve
-    ScoringResult --> PriorityTier : su dung
-```
+![Class Diagram Flow 3](./diagrams/flow3-class.png)
 
 *Cột bảng mở rộng liên quan:* `erp_lead_score_log(id PK, lead_id FK -> crm_lead.id, score, priority_tier, scorer_version, eligible_for_outreach, reasons_json, created_at)` — khớp 100% các khóa trả về của `ScoringResult.to_log_dict()`.
 
@@ -152,4 +79,4 @@ classDiagram
 | Đóng gói (OOP) | `test_weights_encapsulation_returns_copy` | Sửa dict ngoài không đổi `_weights` |
 | Đa hình (OOP) | `test_ml_scorer_polymorphism_and_guards` | `model=None`/xác suất `1.2` lỗi; `0.75` → `75.0 HIGH` |
 | Hàng loạt | `test_score_batch_handles_empty_and_multiple` | `[] → []`, danh sách 2 lead trả `[0.0, 100.0]` |
-| Tương thích DB | `test_to_log_dict_serializes_for_db` | `reasons_json` parse được, `priority_tier="high"` |
+| Tương thích DB | `test_to_log_dict_serializes_for_db` | `reasons_json` parse được, `priority_tier="high"` |p
