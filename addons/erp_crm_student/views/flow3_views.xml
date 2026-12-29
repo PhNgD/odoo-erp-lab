@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_erp_lead_score_log_list" model="ir.ui.view">
+        <field name="name">erp.lead.score.log.list</field>
+        <field name="model">erp.lead.score.log</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="created_at"/>
+                <field name="lead_id"/>
+                <field name="score"/>
+                <field name="priority_tier" widget="badge"
+                       decoration-success="priority_tier == 'high'"
+                       decoration-warning="priority_tier == 'medium'"
+                       decoration-muted="priority_tier == 'low'"/>
+                <field name="eligible_for_outreach"/>
+                <field name="scorer_version"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="view_erp_lead_score_log_form" model="ir.ui.view">
+        <field name="name">erp.lead.score.log.form</field>
+        <field name="model">erp.lead.score.log</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="lead_id"/>
+                            <field name="created_at"/>
+                            <field name="scorer_version"/>
+                        </group>
+                        <group>
+                            <field name="score"/>
+                            <field name="priority_tier"/>
+                            <field name="eligible_for_outreach"/>
+                        </group>
+                    </group>
+                    <group string="Chi tiết lý do (JSON)">
+                        <field name="reasons_json" nolabel="1"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_erp_lead_score_log" model="ir.actions.act_window">
+        <field name="name">Lịch sử chấm điểm AI</field>
+        <field name="res_model">erp.lead.score.log</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'create': False}</field>
+    </record>
+
+    <menuitem
+        id="menu_erp_lead_score_log"
+        name="Lịch sử chấm điểm AI"
+        parent="menu_erp_crm_student_root"
+        action="action_erp_lead_score_log"
+        sequence="30"/>
+
+    <record id="crm_lead_view_form_flow3" model="ir.ui.view">
+        <field name="name">crm.lead.form.flow3.scoring</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_lead_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button
+                    name="action_score_lead"
+                    string="Chấm điểm AI"
+                    type="object"
+                    class="btn-secondary"
+                    invisible="not id"/>
+            </xpath>
+            <xpath expr="//notebook" position="inside">
+                <page name="ai_scoring" string="Chấm điểm AI">
+                    <group>
+                        <group>
+                            <field name="ai_score"/>
+                            <field name="ai_priority" widget="badge"
+                                   decoration-success="ai_priority == 'high'"
+                                   decoration-warning="ai_priority == 'medium'"
+                                   decoration-muted="ai_priority == 'low'"/>
+                            <field name="ai_eligible_for_outreach"/>
+                        </group>
+                        <group>
+                            <field name="ai_score_reasons" nolabel="1" placeholder="Chưa chấm điểm AI. Bấm nút 'Chấm điểm AI' ở thanh trên."/>
+                        </group>
+                    </group>
+                    <button
+                        name="action_open_ai_score_logs"
+                        string="Mở toàn bộ lịch sử chấm điểm"
+                        type="object"
+                        class="btn-link"
+                        invisible="not id"/>
+                    <field name="ai_score_log_ids" readonly="1">
+                        <list create="0" edit="0" delete="0">
+                            <field name="created_at"/>
+                            <field name="score"/>
+                            <field name="priority_tier"/>
+                            <field name="eligible_for_outreach"/>
+                            <field name="scorer_version"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>
