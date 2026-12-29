@@ -11,10 +11,8 @@
 
 Luồng DFD P5:
 - CHỈ ĐỌC từ:
-    * D1: crm.lead
-    * D4: erp_duplicate_alert (model erp.duplicate.alert)
+    * D1: crm.lead (dùng active_test=False để không mất bản ghi Lost)
     * D5: erp_lead_score_log (model erp.lead.score.log)
-    * D6: mail.activity
 - GHI bản chụp báo cáo JSON vào:
     * D8: erp_report_snapshot (model erp.report.snapshot)
 """
@@ -182,11 +180,14 @@ class ErpReportSnapshot(models.Model):
         return domain
 
     def _read_d1_leads(self) -> List[Dict[str, Any]]:
-        """Chỉ ĐỌC dữ liệu từ D1 (crm.lead) kèm ánh xạ D4/D5/D6 ở chế độ read-only."""
+        """Chỉ ĐỌC dữ liệu từ D1 (crm.lead) kèm ánh xạ D5 ở chế độ read-only.
+
+        Dùng active_test=False để không bỏ sót các lead Lost (active=False).
+        """
         self.ensure_one()
         Lead = self.env["crm.lead"]
         domain = self._build_lead_domain()
-        leads = Lead.search(domain)
+        leads = Lead.with_context(active_test=False).search(domain)
 
         # Chỉ ĐỌC thông tin bổ sung từ D5 (erp.lead.score.log) nếu model đã đăng ký
         score_map: Dict[int, Any] = {}
@@ -199,16 +200,6 @@ class ErpReportSnapshot(models.Model):
                 lid = log.lead_id.id
                 if lid not in score_map:
                     score_map[lid] = getattr(log, "priority_tier", None) or getattr(log, "ai_priority", None)
-
-        # Chỉ ĐỌC cảnh báo trùng từ D4 (erp.duplicate.alert) nếu cần đếm tham chiếu
-        if "erp.duplicate.alert" in self.env and leads:
-            self.env["erp.duplicate.alert"].search_count([("lead_id", "in", leads.ids)])
-
-        # Chỉ ĐỌC hoạt động từ D6 (mail.activity) nếu cần đếm tham chiếu
-        if "mail.activity" in self.env and leads:
-            self.env["mail.activity"].search_count(
-                [("res_model", "=", "crm.lead"), ("res_id", "in", leads.ids)]
-            )
 
         records: List[Dict[str, Any]] = []
         for lead in leads:
@@ -235,19 +226,43 @@ class ErpReportSnapshot(models.Model):
 
     @staticmethod
     def _map_lead_stage(lead: Any) -> str:
-        """Ánh xạ stage của crm.lead sang mã chuẩn Flow 5."""
-        if not lead.active and getattr(lead, "probability", 0) == 0:
+        """Ánh xạ stage của crm.lead sang mã chuẩn Flow 5.
+
+        Thứ tự ưu tiên:
+        1. lost_reason_id hoặc active=False & probability==0 -> "lost"
+        2. stage.is_won -> "won"
+        3. XML ID chuẩn Odoo (crm.stage_lead1..4)
+        4. Fallback theo tên tiếng Anh + tiếng Việt
+        """
+        if lead.lost_reason_id or (not lead.active and getattr(lead, "probability", 0) == 0):
             return "lost"
-        if lead.stage_id:
-            if getattr(lead.stage_id, "is_won", False):
+
+        stage = lead.stage_id
+        if stage:
+            if getattr(stage, "is_won", False):
                 return "won"
-            stage_name = (lead.stage_id.name or "").strip().lower()
-            if "lost" in stage_name:
-                return "lost"
-            if "propos" in stage_name:
+
+            ext_ids = stage.get_external_id()
+            xml_id = ext_ids.get(stage.id) if isinstance(ext_ids, dict) else ""
+            if xml_id == "crm.stage_lead4":
+                return "won"
+            if xml_id == "crm.stage_lead3":
                 return "proposition"
-            if "qualif" in stage_name:
+            if xml_id == "crm.stage_lead2":
                 return "qualified"
+            if xml_id == "crm.stage_lead1":
+                return "new"
+
+            stage_name = (stage.name or "").strip().lower()
+            if any(kw in stage_name for kw in ("lost", "thất bại", "mất", "huỷ", "hủy")):
+                return "lost"
+            if any(kw in stage_name for kw in ("won", "thắng", "chốt", "thành công")):
+                return "won"
+            if any(kw in stage_name for kw in ("propos", "đề xuất", "báo giá", "thương lượng", "negotiat")):
+                return "proposition"
+            if any(kw in stage_name for kw in ("qualif", "tiềm năng", "đủ điều kiện", "đạt chuẩn")):
+                return "qualified"
+
         return "new"
 
     def action_generate_snapshot(self) -> Dict[str, Any]:
@@ -265,7 +280,7 @@ class ErpReportSnapshot(models.Model):
                 elif rec.report_type == "lost_reason":
                     result = LostReasonReport(report_filter).generate(records)
                 elif rec.report_type == "ai_calibration":
-                    threshold = rec.ai_threshold or PriorityTier.HIGH
+                    threshold = rec.ai_threshold or PriorityTier.HIGH.value
                     result = AICalibrationReport(
                         report_filter,
                         high_priority_threshold=threshold,
@@ -277,24 +292,51 @@ class ErpReportSnapshot(models.Model):
             except ValueError as exc:
                 raise ValidationError(str(exc)) from exc
 
-            rec.write({"payload_json": json.dumps(result, ensure_ascii=False, indent=2)})
+            rec.with_context(_allow_payload_write=True).write(
+                {"payload_json": json.dumps(result, ensure_ascii=False, indent=2)}
+            )
 
-        return {"type": "ir.actions.client", "tag": "display_notification", "params": {
-            "title": _("Hoàn tất"),
-            "message": _("Đã tạo bản chụp báo cáo KPI thành công."),
-            "type": "success",
-            "sticky": False,
-        }}
+        return {
+            "type": "ir.actions.client",
+            "tag": "display_notification",
+            "params": {
+                "title": _("Hoàn tất"),
+                "message": _("Đã tạo bản chụp báo cáo KPI thành công."),
+                "type": "success",
+                "sticky": False,
+                "next": {"type": "ir.actions.client", "tag": "soft_reload"},
+            },
+        }
 
     @api.model_create_multi
     def create(self, vals_list: List[Dict[str, Any]]) -> Any:
         is_manager = self._is_sales_manager()
+        allow_payload = bool(self.env.context.get("_allow_payload_write"))
         for vals in vals_list:
+            if "payload_json" in vals and not allow_payload:
+                raise AccessError(_("Không được phép ghi tay vào trường payload_json."))
             if not is_manager:
                 if vals.get("scope_all_team"):
                     raise AccessError(_("Salesperson không được phép tạo bản chụp toàn đội."))
                 req_uid = vals.get("requested_user_id")
                 if req_uid and req_uid != self.env.user.id:
                     raise AccessError(_("Salesperson không được phép tạo bản chụp cho người khác."))
+                if vals.get("team_id"):
+                    raise AccessError(_("Salesperson không được phép chỉ định team_id."))
             vals.setdefault("created_by", self.env.user.id)
         return super().create(vals_list)
+
+    def write(self, vals: Dict[str, Any]) -> bool:
+        allow_payload = bool(self.env.context.get("_allow_payload_write"))
+        if "payload_json" in vals and not allow_payload:
+            raise AccessError(_("Không được phép ghi tay vào trường payload_json."))
+
+        if not self._is_sales_manager():
+            forbidden_fields = {"scope_all_team", "requested_user_id", "created_by", "team_id"}
+            touched = forbidden_fields.intersection(vals.keys())
+            if touched:
+                raise AccessError(
+                    _("Salesperson không có quyền chỉnh sửa các trường: %s")
+                    % ", ".join(sorted(touched))
+                )
+        return super().write(vals)

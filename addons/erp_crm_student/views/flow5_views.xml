@@ -90,7 +90,7 @@
                 <filter string="AI Calibration"
                         name="filter_ai"
                         domain="[('report_type', '=', 'ai_calibration')]"/>
-                <group expand="0" string="Nhóm theo">
+                <group>
                     <filter string="Loại báo cáo"
                             name="group_report_type"
                             context="{'group_by': 'report_type'}"/>
