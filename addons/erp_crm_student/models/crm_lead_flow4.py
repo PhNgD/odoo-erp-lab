@@ -42,6 +42,8 @@ class CrmLeadFlow4(models.Model):
     _inherit = "crm.lead"
 
     flow4_log_ids = fields.One2many("erp.assignment.log", "lead_id", string="Lịch sử phân công", readonly=True)
+    # Đã phân công nhưng chưa tạo được Activity gọi điện vì chưa có consent (QT5)
+    flow4_waiting_consent = fields.Boolean(readonly=True, copy=False)
 
     def action_flow4_assign_round_robin(self):
         return self._flow4_assign("round_robin")
@@ -50,11 +52,11 @@ class CrmLeadFlow4(models.Model):
         return self._flow4_assign("priority")
 
     def _flow4_priority(self):
-        """Ưu tiên ai_priority của Flow 3 nếu có, nếu không dùng số sao của CRM."""
+        """Lấy ai_priority của Flow 3, chưa chấm điểm thì coi là LOW."""
         self.ensure_one()
         if "ai_priority" in self._fields and self.ai_priority:
             return self.ai_priority
-        return {"0": PriorityTier.LOW, "1": PriorityTier.MEDIUM}.get(self.priority, PriorityTier.HIGH)
+        return PriorityTier.LOW
 
     def _flow4_is_resend(self):
         """Đã phân công và người phụ trách chưa đổi: coi là yêu cầu gửi lại (P4-07)."""
@@ -70,7 +72,11 @@ class CrmLeadFlow4(models.Model):
         if not members:
             raise UserError("Đội '%s' không có nhân viên trực." % team.name)
         last = self.env["erp.assignment.log"].search(
-            [("lead_id.team_id", "=", team.id)], limit=1, order="assigned_at desc, id desc"
+            [
+                "|", ("team_id", "=", team.id),
+                # log cũ chưa có team_id
+                "&", ("team_id", "=", False), ("lead_id.team_id", "=", team.id),
+            ], limit=1, order="assigned_at desc, id desc"
         )
         ids = members.ids
         if last:
@@ -89,8 +95,8 @@ class CrmLeadFlow4(models.Model):
         if without_team:
             raise UserError("Lead chưa có đội bán hàng: %s" % ", ".join(without_team.mapped("name")))
 
+        pending.team_id.lock_for_update()  # khóa mọi đội trước khi xoay vòng
         for team in pending.team_id:
-            team.lock_for_update()
             leads = pending.filtered(lambda lead: lead.team_id == team)
             employees = self._flow4_members_in_turn(team)
             results = STRATEGIES[strategy]().assign(
@@ -102,12 +108,20 @@ class CrmLeadFlow4(models.Model):
                 self.env["erp.assignment.log"].sudo().create({
                     "lead_id": lead.id,
                     "assigned_user_id": result.employee_id,
+                    "team_id": team.id,
                     "strategy_name": strategy,
                 })
                 lead._flow4_ensure_first_activity()
 
+        # Gửi lại yêu cầu: tạo bù Activity cho Lead vừa được cấp consent
+        for lead in (self - pending).filtered("flow4_waiting_consent"):
+            lead._flow4_ensure_first_activity()
+
         message = "Đã phân công %s Lead, bỏ qua %s Lead đã phân công." % (
             len(pending), len(self) - len(pending))
+        waiting = len(self.filtered("flow4_waiting_consent"))
+        if waiting:
+            message += " %s Lead chưa có consent nên chưa tạo lịch gọi." % waiting
         return self._flow4_notify(message)
 
     def _flow4_ensure_first_activity(self):
@@ -121,6 +135,11 @@ class CrmLeadFlow4(models.Model):
         if activity:
             activity.user_id = self.user_id
             return activity
+        # QT5 (Flow 2): chưa có consent thì không tạo lịch gọi, tránh rollback cả lô
+        if not ("consent_granted" in self._fields and self.consent_granted):
+            self.flow4_waiting_consent = True
+            return self.env["mail.activity"]
+        self.flow4_waiting_consent = False
         return self.activity_schedule(
             "mail.mail_activity_data_call",
             date_deadline=fields.Date.context_today(self) + timedelta(days=FIRST_RESPONSE_DAYS),
@@ -130,6 +149,8 @@ class CrmLeadFlow4(models.Model):
         )
 
     def action_flow4_scan_overdue(self):
+        if not self.env.user.has_group("sales_team.group_sale_manager"):
+            raise AccessError("Chỉ quản lý kinh doanh được quét Activity quá hạn.")
         count = self._flow4_scan_overdue([("res_id", "in", self.ids)])
         return self._flow4_notify("Có %s Activity quá hạn." % count)
 
@@ -145,8 +166,14 @@ class CrmLeadFlow4(models.Model):
             ("res_model", "=", "crm.lead"),
             ("date_deadline", "<", today),
         ] + extra_domain)
+        # Chỉ xét Lead còn mở: bỏ archived, Lost, Won
+        open_ids = set(self.search([
+            ("id", "in", activities.mapped("res_id")),
+            ("active", "=", True),
+            ("won_status", "=", "pending"),
+        ]).ids)
         count = 0
-        for activity in activities:
+        for activity in activities.filtered(lambda a: a.res_id in open_ids):
             if not is_overdue(Activity(activity.id, activity.date_deadline, not activity.active), today):
                 continue
             count += 1
@@ -158,6 +185,7 @@ class CrmLeadFlow4(models.Model):
                 lead.message_post(
                     body="Activity đầu tiên quá hạn %s ngày (SLA tạm QT3, mức %s)." % (days, level),
                     partner_ids=partners.ids,
+                    subtype_xmlid="mail.mt_note",
                 )
                 activity.sudo().flow4_escalation_level = level
         return count
