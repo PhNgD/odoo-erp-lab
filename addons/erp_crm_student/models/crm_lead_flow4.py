@@ -99,7 +99,7 @@ class CrmLeadFlow4(models.Model):
             for result in results:
                 lead = self.browse(result.lead_id)
                 lead.user_id = result.employee_id
-                self.env["erp.assignment.log"].create({
+                self.env["erp.assignment.log"].sudo().create({
                     "lead_id": lead.id,
                     "assigned_user_id": result.employee_id,
                     "strategy_name": strategy,
