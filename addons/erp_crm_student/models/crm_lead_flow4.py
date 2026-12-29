@@ -147,8 +147,11 @@ class CrmLeadFlow4(models.Model):
         ] + extra_domain)
         count = 0
         for activity in activities:
-            if not is_overdue(Activity(activity.id, activity.date_deadline, not activity.active), today):
-                continue
+            if not is_overdue(
+    Activity(activity.id, activity.date_deadline, False),
+    today
+):
+    continue
             count += 1
             days = (today - activity.date_deadline).days
             level = sum(days >= limit for limit in ESCALATION_DAYS)
