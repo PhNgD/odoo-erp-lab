@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="erp_duplicate_alert_view_list" model="ir.ui.view">
+        <field name="name">erp.duplicate.alert.list</field>
+        <field name="model">erp.duplicate.alert</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="source_lead_id"/>
+                <field name="matched_lead_id"/>
+                <field name="similarity_score"/>
+                <field name="match_rule"/>
+                <field name="status" widget="badge"
+                       decoration-warning="status == 'pending'" decoration-success="status == 'merged'"/>
+                <field name="resolved_by" optional="show"/>
+                <field name="resolved_at" optional="show"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="erp_duplicate_alert_view_form" model="ir.ui.view">
+        <field name="name">erp.duplicate.alert.form</field>
+        <field name="model">erp.duplicate.alert</field>
+        <field name="arch" type="xml">
+            <form create="0" delete="0">
+                <header>
+                    <button name="action_merge" type="object" string="Gộp" class="btn-primary"
+                            groups="sales_team.group_sale_manager" invisible="status != 'pending'"
+                            confirm="Giữ lead tạo trước, lưu trữ lead còn lại?"/>
+                    <button name="action_ignore" type="object" string="Bỏ qua"
+                            groups="sales_team.group_sale_salesman" invisible="status != 'pending'"/>
+                    <field name="status" widget="statusbar" statusbar_visible="pending,merged,ignored"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="source_lead_id"/>
+                            <field name="matched_lead_id"/>
+                        </group>
+                        <group>
+                            <field name="similarity_score"/>
+                            <field name="match_rule"/>
+                            <field name="resolved_by"/>
+                            <field name="resolved_at"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="resolution_note" readonly="status != 'pending'"
+                               placeholder="Bắt buộc ghi lý do khi bỏ qua"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="erp_duplicate_alert_view_search" model="ir.ui.view">
+        <field name="name">erp.duplicate.alert.search</field>
+        <field name="model">erp.duplicate.alert</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="source_lead_id"/>
+                <field name="matched_lead_id"/>
+                <filter name="pending" string="Chờ xử lý" domain="[('status', '=', 'pending')]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="action_flow2_duplicate_alert" model="ir.actions.act_window">
+        <field name="name">Cảnh báo lead trùng</field>
+        <field name="res_model">erp.duplicate.alert</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_pending': 1}</field>
+    </record>
+
+    <menuitem id="menu_flow2_duplicate_alert" name="Cảnh báo trùng"
+              parent="crm.crm_menu_root" action="action_flow2_duplicate_alert"
+              groups="sales_team.group_sale_salesman" sequence="25"/>
+
+    <record id="crm_lead_view_form_flow2" model="ir.ui.view">
+        <field name="name">crm.lead.form.flow2</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_lead_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_flow2_check_duplicates" type="object" string="Kiểm tra trùng"
+                        groups="sales_team.group_sale_salesman" invisible="not consent_granted"/>
+            </xpath>
+            <xpath expr="//notebook" position="inside">
+                <page string="Consent &amp; Trùng lặp" name="flow2_consent"
+                      groups="sales_team.group_sale_salesman">
+                    <group>
+                        <group>
+                            <field name="consent_granted" widget="boolean_toggle"/>
+                            <field name="consent_channel"/>
+                        </group>
+                        <group>
+                            <field name="phone_norm" readonly="1"/>
+                            <field name="email_norm" readonly="1"/>
+                        </group>
+                    </group>
+                    <separator string="Lịch sử consent"/>
+                    <field name="consent_log_ids">
+                        <list create="0" edit="0" delete="0">
+                            <field name="recorded_at"/>
+                            <field name="granted"/>
+                            <field name="channel"/>
+                            <field name="partner_id"/>
+                            <field name="create_uid" string="Người ghi"/>
+                        </list>
+                    </field>
+                    <separator string="Cảnh báo trùng"/>
+                    <field name="flow2_alert_ids" readonly="1">
+                        <list create="0" edit="0" delete="0">
+                            <field name="source_lead_id"/>
+                            <field name="matched_lead_id"/>
+                            <field name="similarity_score"/>
+                            <field name="match_rule"/>
+                            <field name="status"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>
