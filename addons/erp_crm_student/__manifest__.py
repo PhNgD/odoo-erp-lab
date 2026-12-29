@@ -11,6 +11,7 @@
         "security/crm_security.xml",
         "views/menu_views.xml",
         "views/flow3_views.xml",
+        "views/flow1_views.xml",
     ],
     "installable": True,
     "application": False,
