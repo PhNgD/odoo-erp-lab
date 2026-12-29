@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Tree / List View: Danh sách bản chụp KPI -->
+    <record id="view_erp_report_snapshot_list" model="ir.ui.view">
+        <field name="name">erp.report.snapshot.list</field>
+        <field name="model">erp.report.snapshot</field>
+        <field name="arch" type="xml">
+            <list string="Bản chụp báo cáo KPI (Flow 5)" default_order="create_date desc">
+                <field name="name"/>
+                <field name="report_type"/>
+                <field name="date_from"/>
+                <field name="date_to"/>
+                <field name="team_id"/>
+                <field name="created_by"/>
+                <field name="scope_all_team" optional="hide"/>
+                <field name="payload_summary"/>
+                <field name="create_date" string="Ngày tạo"/>
+            </list>
+        </field>
+    </record>
+
+    <!-- Form View: Chọn bộ lọc, tạo snapshot và hiển thị JSON KPI -->
+    <record id="view_erp_report_snapshot_form" model="ir.ui.view">
+        <field name="name">erp.report.snapshot.form</field>
+        <field name="model">erp.report.snapshot</field>
+        <field name="arch" type="xml">
+            <form string="Báo cáo KPI Flow 5">
+                <header>
+                    <button name="action_generate_snapshot"
+                            string="Tạo bản chụp báo cáo"
+                            type="object"
+                            class="btn-primary"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1>
+                            <field name="name" readonly="1"/>
+                        </h1>
+                    </div>
+                    <group>
+                        <group string="Bộ lọc báo cáo">
+                            <field name="report_type"/>
+                            <field name="date_from"/>
+                            <field name="date_to"/>
+                            <field name="ai_threshold"
+                                   invisible="report_type != 'ai_calibration'"/>
+                        </group>
+                        <group string="Phạm vi quyền (Server/ORM)">
+                            <field name="created_by" readonly="1"/>
+                            <field name="team_id"
+                                   groups="sales_team.group_sale_manager"/>
+                            <field name="requested_user_id"
+                                   groups="sales_team.group_sale_manager"/>
+                            <field name="scope_all_team"
+                                   groups="sales_team.group_sale_manager"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Kết quả KPI (JSON Snapshot - D8)">
+                            <group>
+                                <field name="payload_summary" readonly="1"/>
+                            </group>
+                            <field name="payload_json"
+                                   readonly="1"
+                                   widget="text"
+                                   placeholder="Nhấn 'Tạo bản chụp báo cáo' để sinh dữ liệu KPI..."/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Search View -->
+    <record id="view_erp_report_snapshot_search" model="ir.ui.view">
+        <field name="name">erp.report.snapshot.search</field>
+        <field name="model">erp.report.snapshot</field>
+        <field name="arch" type="xml">
+            <search string="Tìm kiếm bản chụp KPI">
+                <field name="name"/>
+                <field name="report_type"/>
+                <field name="team_id"/>
+                <field name="created_by"/>
+                <filter string="Pipeline Funnel"
+                        name="filter_pipeline"
+                        domain="[('report_type', '=', 'pipeline_funnel')]"/>
+                <filter string="Lost Reason"
+                        name="filter_lost"
+                        domain="[('report_type', '=', 'lost_reason')]"/>
+                <filter string="AI Calibration"
+                        name="filter_ai"
+                        domain="[('report_type', '=', 'ai_calibration')]"/>
+                <group>
+                    <filter string="Loại báo cáo"
+                            name="group_report_type"
+                            context="{'group_by': 'report_type'}"/>
+                    <filter string="Đội kinh doanh"
+                            name="group_team"
+                            context="{'group_by': 'team_id'}"/>
+                    <filter string="Người tạo"
+                            name="group_created_by"
+                            context="{'group_by': 'created_by'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- Action -->
+    <record id="action_erp_report_snapshot" model="ir.actions.act_window">
+        <field name="name">Báo cáo KPI (Flow 5)</field>
+        <field name="res_model">erp.report.snapshot</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_erp_report_snapshot_search"/>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                Tạo bản chụp báo cáo KPI đầu tiên cho Flow 5 (Pipeline Funnel, Lost Reason, AI Calibration).
+            </p>
+        </field>
+    </record>
+
+    <!-- Menu -->
+    <menuitem id="menu_flow5_report_snapshot"
+              name="Flow 5 KPI Snapshots"
+              parent="crm.crm_menu_report"
+              action="action_erp_report_snapshot"
+              sequence="90"/>
+</odoo>
