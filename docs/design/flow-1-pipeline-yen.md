@@ -319,6 +319,7 @@ flowchart LR
     P1 -->|"Tạo / cập nhật Lead và Opportunity"| D1
     P1 -->|"Thông tin Lead và liên hệ cần kiểm tra"| P2
 ```
+![Uploading image.png…]()
 
 ### 9.3. Mô tả luồng dữ liệu
 
