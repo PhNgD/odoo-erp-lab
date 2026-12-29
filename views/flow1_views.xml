@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+
+    <!-- ============================================== -->
+    <!-- Form View - Flow 1                             -->
+    <!-- ============================================== -->
+
+    <record id="view_crm_lead_form_flow1" model="ir.ui.view">
+        <field name="name">crm.lead.form.flow1</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_lead_view_form"/>
+        <field name="arch" type="xml">
+
+            <!-- Cảnh báo khi Lead/Opportunity đã Lost -->
+            <xpath expr="//sheet" position="before">
+                <div class="alert alert-warning"
+                     role="alert"
+                     invisible="won_status != 'lost'">
+                    <strong>Bản ghi đã đóng Mất.</strong>
+                    <span>
+                        Sử dụng nút Khôi phục mặc định của Odoo
+                        để mở lại Opportunity.
+                    </span>
+                </div>
+            </xpath>
+
+            <!-- Nút Archive bổ sung cho Flow 1 -->
+            <xpath expr="//header" position="inside">
+                <button name="action_flow1_archive"
+                        type="object"
+                        string="Lưu trữ"
+                        class="btn-secondary"
+                        invisible="not active"
+                        confirm="Bạn có chắc muốn lưu trữ Lead/Opportunity này?"/>
+            </xpath>
+
+            <!-- Thông tin giai đoạn trước khi Lost -->
+            <xpath expr="//sheet" position="inside">
+                <group string="Thông tin Flow 1"
+                       invisible="won_status != 'lost' or type != 'opportunity'">
+                    <field name="flow1_previous_stage_id"
+                           readonly="1"/>
+                </group>
+            </xpath>
+
+        </field>
+    </record>
+
+    <!-- ============================================== -->
+    <!-- List View - Leads                              -->
+    <!-- ============================================== -->
+
+    <record id="view_crm_lead_list_flow1" model="ir.ui.view">
+        <field name="name">crm.lead.list.flow1</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_case_tree_view_leads"/>
+        <field name="arch" type="xml">
+
+            <xpath expr="//list" position="inside">
+                <field name="won_status"
+                       column_invisible="True"/>
+
+                <field name="lost_reason_id"
+                       optional="hide"/>
+
+                <field name="flow1_previous_stage_id"
+                       optional="hide"/>
+            </xpath>
+
+        </field>
+    </record>
+
+    <!-- ============================================== -->
+    <!-- List View - Opportunities                      -->
+    <!-- ============================================== -->
+
+    <record id="view_crm_opportunity_list_flow1" model="ir.ui.view">
+        <field name="name">crm.lead.list.opportunity.flow1</field>
+        <field name="model">crm.lead</field>
+        <field name="inherit_id" ref="crm.crm_case_tree_view_oppor"/>
+        <field name="arch" type="xml">
+
+            <xpath expr="//list" position="inside">
+                <field name="flow1_previous_stage_id"
+                       optional="hide"/>
+            </xpath>
+
+        </field>
+    </record>
+
+</odoo>
